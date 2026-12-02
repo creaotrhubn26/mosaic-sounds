@@ -15,6 +15,8 @@ type PlaybackContextType = {
   currentSong: Song | null;
   currentArtworkUrl: string | null;
   currentSourceLabel: string | null;
+  // Set when the current preview comes from Apple Music; links to the song there.
+  currentStoreUrl: string | null;
   status: PlaybackStatusState;
   positionMs: number;
   durationMs: number;
@@ -45,6 +47,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
   const [currentArtworkUrl, setCurrentArtworkUrl] = useState<string | null>(null);
   const [currentSourceLabel, setCurrentSourceLabel] = useState<string | null>(null);
+  const [currentStoreUrl, setCurrentStoreUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<PlaybackStatusState>("idle");
   const [positionMs, setPositionMs] = useState(0);
   const [durationMs, setDurationMs] = useState(0);
@@ -57,6 +60,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     setCurrentSong(null);
     setCurrentArtworkUrl(null);
     setCurrentSourceLabel(null);
+    setCurrentStoreUrl(null);
     setStatus("idle");
     setPositionMs(0);
     setDurationMs(0);
@@ -174,6 +178,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     currentSongIdRef.current = song.id;
     setCurrentArtworkUrl(song.artworkUrl?.trim() || null);
     setCurrentSourceLabel(getPlaybackLoadingLabel(song, preferences.playbackMode ?? "preview_only"));
+    setCurrentStoreUrl(null);
     setStatus("loading");
     setPositionMs(0);
     setDurationMs(0);
@@ -205,6 +210,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       currentSongIdRef.current = song.id;
       setCurrentArtworkUrl(resolvedSource.artworkUrl ?? song.artworkUrl?.trim() ?? null);
       setCurrentSourceLabel(resolvedSource.label);
+      setCurrentStoreUrl(resolvedSource.provider === "apple_music" ? resolvedSource.storeUrl : null);
       setDurationMs(resolvedSource.durationMs ?? 0);
       setPositionMs(0);
 
@@ -257,6 +263,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     currentSong,
     currentArtworkUrl,
     currentSourceLabel,
+    currentStoreUrl,
     status,
     positionMs,
     durationMs,
@@ -268,6 +275,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     currentArtworkUrl,
     currentSong,
     currentSourceLabel,
+    currentStoreUrl,
     durationMs,
     pausePlayback,
     positionMs,

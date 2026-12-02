@@ -175,3 +175,11 @@ Full-screen dark DJ console for live performance:
 
 - `GET /api/healthz` — Health check
 - `GET/POST /api/app-state` — Sync app profile state (sets, prefs, likes)
+- `DELETE /api/auth/account` — Permanently delete the signed-in account (Clerk user, synced profile, this device's profile copy, YouTube grant). Used by Settings → Account → Delete account
+- `GET /api/privacy`, `GET /api/terms` — Privacy Policy and Terms of Use (linked from the paywall and Settings → Legal)
+
+## Legal / store compliance
+
+- Provider identity on the legal pages comes from env vars on the API server: `LEGAL_ENTITY_NAME`, `LEGAL_ORG_NUMBER`, `LEGAL_ADDRESS`, `LEGAL_CONTACT_EMAIL` (default `support@mosaicbeats.app`). Missing values render as red placeholders — set them before submitting to the stores.
+- The paywall reads renewal terms (`productCategory`, `subscriptionPeriod`) from the store product, so the auto-renew disclosure always matches what is actually sold.
+- iTunes previews show "Preview courtesy of Apple Music" with a link to the song on Apple Music (MiniPlayer and DJ Mode), as Apple's preview terms require.

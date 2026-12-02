@@ -24,6 +24,7 @@ import type { EventType } from "@/constants/data";
 import { getT } from "@/constants/i18n";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { getPrivacyPolicyUrl, getTermsUrl, openLegalPage } from "@/lib/legal";
 import type { PlaybackMode } from "@/lib/profile-state";
 import { useSubscription } from "@/lib/revenuecat";
 
@@ -228,6 +229,7 @@ export default function SettingsScreen() {
     isAuthBusy,
     signInWithGoogle,
     logoutAccount,
+    deleteAccount,
     preferences,
     setPreferences,
     sets,
@@ -247,6 +249,9 @@ export default function SettingsScreen() {
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const [showWebSignOutConfirm, setShowWebSignOutConfirm] = useState(false);
   const signOutMessage = "Keep a local snapshot on this device and disconnect your Google account?";
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const deleteAccountMessage =
+    "This permanently deletes your Mosaic Beats account, your synced sets, preferences and notes, and disconnects YouTube. This cannot be undone.\n\nDeleting your account does not cancel an App Store or Google Play subscription — cancel that in your store account settings.";
 
   const selectedCultures = CULTURES.filter((c) => preferences.cultures.includes(c.id));
   const selectedLanguages = LANGUAGES.filter((l) => preferences.languages.includes(l.id));
@@ -277,6 +282,41 @@ export default function SettingsScreen() {
     Alert.alert("Sign out", signOutMessage, [
       { text: "Cancel", style: "cancel" },
       { text: "Sign out", style: "destructive", onPress: () => { void performLogout(); } },
+    ]);
+  };
+
+  const performDeleteAccount = async () => {
+    setIsDeletingAccount(true);
+    try {
+      await deleteAccount();
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.alert("Your account and synced data have been deleted.");
+      } else {
+        Alert.alert("Account deleted", "Your account and synced data have been deleted.");
+      }
+      router.replace("/onboarding");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Account deletion failed";
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.alert(`Could not delete account: ${message}`);
+      } else {
+        Alert.alert("Could not delete account", message);
+      }
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
+
+  const handleDeleteAccountPress = () => {
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      if (window.confirm(`Delete account?\n\n${deleteAccountMessage}`)) {
+        void performDeleteAccount();
+      }
+      return;
+    }
+    Alert.alert("Delete account?", deleteAccountMessage, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete account", style: "destructive", onPress: () => { void performDeleteAccount(); } },
     ]);
   };
 
@@ -374,7 +414,19 @@ export default function SettingsScreen() {
                     onPress={handleSignOutPress}
                     style={({ pressed }) => [styles.authSecondaryButton, { opacity: pressed || isAuthBusy ? 0.75 : 1 }]}
                   >
-                    <Text style={styles.authSecondaryButtonText}>{isAuthBusy ? "Signing out..." : "Sign out"}</Text>
+                    <Text style={styles.authSecondaryButtonText}>
+                      {isAuthBusy && !isDeletingAccount ? "Signing out..." : "Sign out"}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={isAuthBusy}
+                    onPress={handleDeleteAccountPress}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.deleteAccountButton, { opacity: pressed || isAuthBusy ? 0.75 : 1 }]}
+                  >
+                    <Text style={styles.deleteAccountButtonText}>
+                      {isDeletingAccount ? "Deleting account..." : "Delete account"}
+                    </Text>
                   </Pressable>
                 </View>
               ) : (
@@ -738,6 +790,32 @@ export default function SettingsScreen() {
         {/* How to use the app */}
         <AppGuide theme={theme} styles={styles} />
 
+        {/* Legal */}
+        <View style={styles.section}>
+          <SectionTitle>Legal</SectionTitle>
+          <View style={styles.card}>
+            <Pressable
+              onPress={() => openLegalPage(getPrivacyPolicyUrl())}
+              accessibilityRole="link"
+              style={({ pressed }) => [styles.legalRow, { opacity: pressed ? 0.75 : 1 }]}
+            >
+              <Feather name="shield" size={16} color={theme.textSecondary} />
+              <Text style={styles.legalRowText}>Privacy Policy</Text>
+              <Feather name="external-link" size={14} color={theme.muted} />
+            </Pressable>
+            <View style={styles.divider} />
+            <Pressable
+              onPress={() => openLegalPage(getTermsUrl())}
+              accessibilityRole="link"
+              style={({ pressed }) => [styles.legalRow, { opacity: pressed ? 0.75 : 1 }]}
+            >
+              <Feather name="file-text" size={16} color={theme.textSecondary} />
+              <Text style={styles.legalRowText}>Terms of Use</Text>
+              <Feather name="external-link" size={14} color={theme.muted} />
+            </Pressable>
+          </View>
+        </View>
+
         <Pressable
           onPress={() => {
             Alert.alert("Reset Preferences", "Reset preferences and redo onboarding? Your sets and liked songs are kept.", [
@@ -965,6 +1043,10 @@ function makeStyles(t: AppTheme) {
       paddingVertical: 12,
     },
     authSecondaryButtonText: { color: t.textSecondary, fontFamily: "Poppins_500Medium", fontSize: 13 },
+    deleteAccountButton: { alignItems: "center", justifyContent: "center", paddingVertical: 8 },
+    deleteAccountButtonText: { color: t.accent, fontFamily: "Poppins_500Medium", fontSize: 13 },
+    legalRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+    legalRowText: { flex: 1, color: t.text, fontFamily: "Poppins_500Medium", fontSize: 14 },
     cardInner: { paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
     cardLabel: { color: t.text, fontFamily: "Poppins_500Medium", fontSize: 14 },
     divider: { height: 1, backgroundColor: t.border, marginHorizontal: 16 },

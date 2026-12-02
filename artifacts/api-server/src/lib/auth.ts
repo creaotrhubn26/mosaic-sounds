@@ -104,3 +104,15 @@ export async function getAccountFromAuthorizationHeader(
 
   return loadAccountFromClerkUser(payload.sub);
 }
+
+// Permanently deletes the Clerk user. A user that is already gone (404) counts as deleted,
+// so a retried account deletion can still finish.
+export async function deleteClerkUser(userId: string): Promise<void> {
+  try {
+    await getClerk().users.deleteUser(userId);
+  } catch (error) {
+    const status = (error as { status?: unknown } | null)?.status;
+    if (status === 404) return;
+    throw error;
+  }
+}

@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import express from "express";
 import { Webhook } from "svix";
-import { pool } from "@workspace/db";
+import { deleteAccountData } from "../lib/account-deletion";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -17,21 +17,6 @@ type ClerkUserCreatedEvent = {
 };
 
 type ClerkEvent = ClerkUserDeletedEvent | ClerkUserCreatedEvent | { type: string; data: unknown };
-
-async function deleteAccountData(accountId: string): Promise<void> {
-  const client = await pool.connect();
-  try {
-    await client.query("begin");
-    await client.query("delete from mosaic_beats.youtube_connections where account_id = $1", [accountId]);
-    await client.query("delete from mosaic_beats.account_profiles where account_id = $1", [accountId]);
-    await client.query("commit");
-  } catch (error) {
-    await client.query("rollback");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
 
 router.post(
   "/clerk/webhook",

@@ -11,6 +11,10 @@ const PushTokenSchema = z.object({
 
 const pushTokenStore = new Map<string, { token: string; platform?: string; updatedAt: string }>();
 
+export function forgetPushToken(clientId: string): void {
+  pushTokenStore.delete(clientId);
+}
+
 router.post("/push/register", async (req, res) => {
   const parsed = PushTokenSchema.safeParse(req.body);
   if (!parsed.success) {

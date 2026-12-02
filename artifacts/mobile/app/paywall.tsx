@@ -5,6 +5,7 @@ import React, { useState, useMemo } from "react";
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { getPrivacyPolicyUrl, getTermsUrl, openLegalPage } from "@/lib/legal";
 import { useSubscription } from "@/lib/revenuecat";
 
 const FEATURES_FREE = [
@@ -45,8 +47,37 @@ const PACKAGE_LOOKUP: Record<PkgKey, string> = {
 const PLAN_INFO: Record<PkgKey, { title: string; badge?: string; description: string }> = {
   monthly: { title: "Pro Monthly", description: "Billed every month. Cancel anytime." },
   annual: { title: "Pro Annual", badge: "Best value", description: "Billed once per year. Save ~30%." },
-  wedding: { title: "Wedding Pack", badge: "One-time", description: "Full access until your event date. One-time purchase." },
+  wedding: { title: "Wedding Pack", badge: "One-time", description: "One-time purchase. No subscription — it does not renew." },
 };
+
+// Minimal shape of a RevenueCat package we read for pricing and billing terms.
+type StorePackage = {
+  product: {
+    priceString: string;
+    productCategory?: string | null;
+    subscriptionPeriod?: string | null;
+  };
+};
+
+const PERIOD_LABELS: Record<string, string> = {
+  P1W: "week",
+  P1M: "month",
+  P2M: "2 months",
+  P3M: "3 months",
+  P6M: "6 months",
+  P1Y: "year",
+};
+
+// Billing terms come from the store product itself, so the paywall can never describe a
+// renewing subscription as a one-time purchase (or vice versa).
+function getBillingTerms(pkg: StorePackage | undefined): { renews: boolean; period: string | null } {
+  if (!pkg) return { renews: false, period: null };
+  const period = pkg.product.subscriptionPeriod ?? null;
+  const renews = pkg.product.productCategory === "SUBSCRIPTION" || Boolean(period);
+  return { renews, period: period ? PERIOD_LABELS[period] ?? period : null };
+}
+
+const STORE_ACCOUNT = Platform.OS === "android" ? "Google Play account" : "Apple ID";
 
 export default function PaywallScreen() {
   const theme = useTheme();
@@ -83,14 +114,45 @@ export default function PaywallScreen() {
 
   function priceFor(key: PkgKey) {
     const pkg = getPackage(key);
-    return pkg?.product.priceString ?? "—";
+    if (!pkg) return "—";
+    const { renews, period } = getBillingTerms(pkg);
+    return renews && period ? `${pkg.product.priceString} / ${period}` : pkg.product.priceString;
   }
+
+  function planInfoFor(key: PkgKey) {
+    const info = PLAN_INFO[key];
+    const { renews, period } = getBillingTerms(getPackage(key));
+    if (key === "wedding" && renews) {
+      return {
+        ...info,
+        badge: undefined,
+        description: `Full Pro access, billed every ${period ?? "period"}. Renews automatically until you cancel.`,
+      };
+    }
+    return info;
+  }
+
+  // Until the store products have loaded, fall back to what each plan is sold as; the
+  // Wedding Pack's terms are only shown once the store says whether it renews.
+  const selectedPackage = getPackage(selected);
+  const selectedTerms = selectedPackage
+    ? getBillingTerms(selectedPackage)
+    : selected === "monthly"
+      ? { renews: true, period: "month" }
+      : selected === "annual"
+        ? { renews: true, period: "year" }
+        : null;
+  const billingDisclosure = !selectedTerms
+    ? null
+    : selectedTerms.renews
+    ? `Payment is charged to your ${STORE_ACCOUNT} when you confirm the purchase. The subscription renews automatically${selectedTerms.period ? ` every ${selectedTerms.period}` : ""} at the same price unless you cancel at least 24 hours before the end of the current period; renewal is charged within 24 hours before the period ends. Manage or cancel it in your ${STORE_ACCOUNT} settings.`
+    : `One-time payment charged to your ${STORE_ACCOUNT} when you confirm the purchase. This is not a subscription and does not renew.`;
 
   function handleSelectPlan() {
     const pkg = getPackage(selected);
     if (!pkg) return;
     setConfirmPkg(pkg);
-    setConfirmLabel(`${PLAN_INFO[selected].title} — ${pkg.product.priceString}`);
+    setConfirmLabel(`${PLAN_INFO[selected].title} — ${priceFor(selected)}`);
     setConfirmVisible(true);
   }
 
@@ -124,7 +186,7 @@ export default function PaywallScreen() {
 
         <View style={styles.plansRow}>
           {(["monthly", "annual", "wedding"] as PkgKey[]).map((key) => {
-            const info = PLAN_INFO[key];
+            const info = planInfoFor(key);
             const price = priceFor(key);
             const active = selected === key;
             return (
@@ -145,7 +207,7 @@ export default function PaywallScreen() {
           })}
         </View>
 
-        <Text style={styles.planDesc}>{PLAN_INFO[selected].description}</Text>
+        <Text style={styles.planDesc}>{planInfoFor(selected).description}</Text>
 
         <View style={styles.featureList}>
           <Text style={styles.featureHeader}>What's included</Text>
@@ -193,6 +255,25 @@ export default function PaywallScreen() {
             {isRestoring ? "Restoring..." : "Restore purchases"}
           </Text>
         </TouchableOpacity>
+
+        {billingDisclosure ? <Text style={styles.disclosureText}>{billingDisclosure}</Text> : null}
+        <View style={styles.legalLinks}>
+          <Text
+            accessibilityRole="link"
+            onPress={() => openLegalPage(getTermsUrl())}
+            style={styles.legalLinkText}
+          >
+            Terms of Use
+          </Text>
+          <Text style={styles.legalSeparator}>·</Text>
+          <Text
+            accessibilityRole="link"
+            onPress={() => openLegalPage(getPrivacyPolicyUrl())}
+            style={styles.legalLinkText}
+          >
+            Privacy Policy
+          </Text>
+        </View>
       </View>
 
       <Modal
@@ -250,6 +331,10 @@ function makeStyles(t: AppTheme) {
     ctaText: { color: "#fff", fontFamily: "Poppins_700Bold", fontSize: 16 },
     restoreBtn: { alignItems: "center", paddingVertical: 4 },
     restoreText: { color: t.textSecondary, fontFamily: "Poppins_400Regular", fontSize: 13 },
+    disclosureText: { color: t.muted, fontFamily: "Poppins_400Regular", fontSize: 10, lineHeight: 14, textAlign: "center" },
+    legalLinks: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 },
+    legalLinkText: { color: t.textSecondary, fontFamily: "Poppins_500Medium", fontSize: 12, textDecorationLine: "underline" },
+    legalSeparator: { color: t.muted, fontSize: 12 },
     successBox: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 32 },
     successTitle: { color: t.text, fontFamily: "Poppins_700Bold", fontSize: 28 },
     successSub: { color: t.textSecondary, fontFamily: "Poppins_400Regular", fontSize: 15, textAlign: "center" },

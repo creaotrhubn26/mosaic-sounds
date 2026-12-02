@@ -10,6 +10,12 @@ const APPLE_MUSIC_TEAM_ID = process.env.APPLE_MUSIC_TEAM_ID ?? "";
 const spotifyTokenStore = new Map<string, { accessToken: string; refreshToken: string; expiresAt: number }>();
 const appleMusicTokenStore = new Map<string, { userToken: string }>();
 
+// Drops any streaming-service tokens held for a device (used when an account is deleted).
+export function forgetStreamingTokens(clientId: string): void {
+  spotifyTokenStore.delete(clientId);
+  appleMusicTokenStore.delete(clientId);
+}
+
 // ─── Spotify OAuth ────────────────────────────────────────────────────────────
 
 function buildServerCallbackUrl(req: import("express").Request): string {

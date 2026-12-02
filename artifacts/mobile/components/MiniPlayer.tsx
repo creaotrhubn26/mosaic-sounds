@@ -25,6 +25,7 @@ export function MiniPlayer() {
     currentSong,
     currentArtworkUrl,
     currentSourceLabel,
+    currentStoreUrl,
     status,
     positionMs,
     durationMs,
@@ -90,6 +91,16 @@ export function MiniPlayer() {
             <Text style={styles.timeText}>{formatTime(positionMs)}</Text>
             <Text style={styles.timeText}>{durationMs > 0 ? formatTime(durationMs) : "0:30"}</Text>
           </View>
+          {currentStoreUrl ? (
+            <Text
+              accessibilityRole="link"
+              onPress={() => { void Linking.openURL(currentStoreUrl); }}
+              style={styles.attribution}
+              numberOfLines={1}
+            >
+              Preview courtesy of Apple Music · Listen on Apple Music ↗
+            </Text>
+          ) : null}
         </View>
         <View style={styles.actions}>
           <Pressable
@@ -200,6 +211,12 @@ function makeStyles(t: AppTheme) {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+    },
+    attribution: {
+      color: t.textSecondary,
+      fontFamily: "Poppins_400Regular",
+      fontSize: 10,
+      textDecorationLine: "underline",
     },
     timeText: {
       color: t.muted,

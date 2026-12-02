@@ -225,6 +225,22 @@ export async function syncProfileAfterSignIn(
   };
 }
 
+// Permanently deletes the signed-in account and its server-side data (profile, YouTube
+// connection, this device's synced copy). Throws if the server did not confirm deletion.
+export async function deleteAccountOnServer(getToken: GetToken, clientId?: string): Promise<void> {
+  const response = await authenticatedFetch(
+    "/api/auth/account",
+    { method: "DELETE" },
+    { clientId, getToken },
+  );
+
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(response, `Account deletion failed with ${response.status}`),
+    );
+  }
+}
+
 export async function fetchYouTubeStatus(
   getToken: GetToken,
 ): Promise<YouTubeConnectionStatus> {

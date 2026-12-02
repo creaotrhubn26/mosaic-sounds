@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { SONG_DATABASE, getRecommendations } from "@/constants/data";
 import type { Song } from "@/constants/data";
 import {
+  deleteAccountOnServer,
   fetchRemoteProfileState,
   getOrCreateClientId,
   saveRemoteProfileState,
@@ -62,6 +63,7 @@ type AppContextType = {
   isAuthBusy: boolean;
   signInWithGoogle: () => Promise<void>;
   logoutAccount: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   getToken: GetToken;
   preferences: UserPreferences;
   setPreferences: (prefs: Partial<UserPreferences>) => Promise<void>;
@@ -1085,6 +1087,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [applyProfileState, flushPendingPersist, getToken]);
 
+  // Permanent account deletion. Unlike sign-out, nothing is kept: the server deletes the
+  // account, and this device starts over with a fresh anonymous id and empty state.
+  const deleteAccount = useCallback(async () => {
+    const activeClientId = clientIdRef.current;
+    if (!activeClientId) {
+      throw new Error("App is still loading");
+    }
+
+    setIsAuthBusy(true);
+
+    try {
+      // Drop any queued sync so it cannot recreate profile data after deletion.
+      if (persistTimerRef.current) {
+        clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      scheduledPersistRef.current = null;
+
+      await deleteAccountOnServer(getToken, activeClientId);
+
+      try {
+        await clerkRef.current.signOut();
+      } catch (error) {
+        // The Clerk user no longer exists, so the session is dead either way.
+        console.warn("[AppContext] Clerk sign-out after account deletion failed:", error);
+      }
+
+      await AsyncStorage.multiRemove([LEGACY_STORAGE_KEYS.clientId, STATE_DRAFT_KEY]);
+      const freshClientId = await getOrCreateClientId();
+      if (!isMounted.current) return;
+      clientIdRef.current = freshClientId;
+      setClientId(freshClientId);
+      applyProfileState(defaultProfileState);
+    } finally {
+      if (isMounted.current) {
+        setIsAuthBusy(false);
+      }
+    }
+  }, [applyProfileState, getToken]);
+
   const avoidList = useMemo(
     () => appStateRef.current.preferences.avoidList ?? [],
     [preferences.avoidList],
@@ -1107,6 +1149,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isAuthBusy,
         signInWithGoogle,
         logoutAccount,
+        deleteAccount,
         getToken,
         preferences,
         setPreferences,

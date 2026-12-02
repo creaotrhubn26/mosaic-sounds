@@ -53,6 +53,7 @@ export default function DJModeScreen() {
   const {
     currentSong,
     status: playbackStatus,
+    currentStoreUrl,
     toggleSongPlayback,
   } = usePlayback();
   const [current, setCurrent] = useState(0);
@@ -276,12 +277,28 @@ export default function DJModeScreen() {
           <Feather name="chevron-right" size={32} color={isLast ? MUTED : TEXT} />
         </TouchableOpacity>
       </View>
+      {currentStoreUrl && currentSong?.id === song.id && playbackStatus !== "idle" ? (
+        <Text
+          accessibilityRole="link"
+          onPress={() => { void Linking.openURL(currentStoreUrl); }}
+          style={[styles.previewAttribution, { paddingBottom: insets.bottom + 8 }]}
+        >
+          Preview courtesy of Apple Music · Listen on Apple Music ↗
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
+  previewAttribution: {
+    color: MUTED,
+    fontFamily: "Poppins_400Regular",
+    fontSize: 11,
+    textAlign: "center",
+    textDecorationLine: "underline",
+  },
   topBar: {
     flexDirection: "row",
     alignItems: "flex-start",

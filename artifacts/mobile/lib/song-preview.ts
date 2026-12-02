@@ -7,9 +7,20 @@ export type ResolvedSongAudioSource = {
   artworkUrl: string | null;
   durationMs: number | null;
   label: string;
+  // Where the audio comes from. Apple's preview terms require crediting Apple Music and
+  // linking to the song there whenever an iTunes preview is played.
+  provider: "apple_music" | "custom";
+  storeUrl: string | null;
 };
 
+export function buildAppleMusicSearchUrl(title: string, artist: string): string {
+  const term = [title, artist].map((part) => part.trim()).filter(Boolean).join(" ");
+  return `https://music.apple.com/search?term=${encodeURIComponent(term)}`;
+}
+
 type SongPreviewLookupPayload = {
+  matchedTitle?: unknown;
+  matchedArtist?: unknown;
   previewUrl?: unknown;
   artworkUrl?: unknown;
   durationMs?: unknown;
@@ -50,6 +61,8 @@ export async function resolveSongAudioSource(
       artworkUrl: song.artworkUrl?.trim() || null,
       durationMs: null,
       label: "Preview",
+      provider: "custom" as const,
+      storeUrl: null,
     };
   }
 
@@ -92,7 +105,12 @@ export async function resolveSongAudioSource(
             typeof payload.durationMs === "number" && Number.isFinite(payload.durationMs)
               ? payload.durationMs
               : null,
-          label: "30 sec preview",
+          label: "Apple Music preview",
+          provider: "apple_music" as const,
+          storeUrl: buildAppleMusicSearchUrl(
+            typeof payload.matchedTitle === "string" && payload.matchedTitle.trim() ? payload.matchedTitle : song.title,
+            typeof payload.matchedArtist === "string" && payload.matchedArtist.trim() ? payload.matchedArtist : song.artist,
+          ),
         }
       : null;
 

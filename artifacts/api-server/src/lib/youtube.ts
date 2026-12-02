@@ -610,3 +610,23 @@ export function tryResolveYouTubeRedirectUriFromState(rawState: string | undefin
     return null;
   }
 }
+
+// Best-effort revocation of the stored Google grant, so deleting a Mosaic Beats account
+// also removes the app's access to the user's YouTube account (not just our copy of the token).
+export async function revokeYouTubeAccess(accountId: string): Promise<void> {
+  const connection = await getYouTubeConnection(accountId);
+  if (!connection) return;
+
+  const refreshToken = decryptRefreshToken(connection.encrypted_refresh_token);
+  const response = await fetch("https://oauth2.googleapis.com/revoke", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token: refreshToken }).toString(),
+    signal: AbortSignal.timeout(8000),
+  });
+
+  // 400 means Google already considers the token invalid/revoked.
+  if (!response.ok && response.status !== 400) {
+    throw new YouTubeIntegrationError(`YouTube token revocation failed with ${response.status}`, 502);
+  }
+}
