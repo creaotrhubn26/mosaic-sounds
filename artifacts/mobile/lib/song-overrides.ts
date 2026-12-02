@@ -79,3 +79,19 @@ export function getYouTubeVideoId(song: Song): string {
   const overrides = getOverrideMap();
   return overrides[song.id] ?? song.youtubeVideoId;
 }
+
+// Songs imported from Spotify / Apple Music (or added without a link) have no video id: open a
+// YouTube search for them instead of a broken watch URL.
+export function youTubeUrlForSong(song: Song): string {
+  const videoId = getYouTubeVideoId(song);
+  return videoId
+    ? `https://www.youtube.com/watch?v=${videoId}`
+    : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${song.title} ${song.artist}`)}`;
+}
+
+// Artwork for list rows: the song's own artwork first, then the YouTube thumbnail, else null.
+export function songThumbnailUri(song: Song, size: "mqdefault" | "hqdefault" = "mqdefault"): string | null {
+  if (song.artworkUrl) return song.artworkUrl;
+  const videoId = getYouTubeVideoId(song);
+  return videoId ? `https://img.youtube.com/vi/${videoId}/${size}.jpg` : null;
+}

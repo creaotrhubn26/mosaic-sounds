@@ -100,7 +100,8 @@ export function localSongPicks(request: AIPicksRequest): CultureSongPicks[] {
         .slice(0, LOCAL_PICKS_PER_CULTURE)
         .map((s) => songsById.get(s.id))
         .filter((s): s is Song => Boolean(s))
-        .map((song) => ({ song, momentId: song.moments[0] ?? null, reason: `Top ${label} match for your style` })),
+        // Template filled and translated where it is shown.
+        .map((song) => ({ song, momentId: song.moments[0] ?? null, reason: "Top {culture} match for your style" })),
     };
   });
 }

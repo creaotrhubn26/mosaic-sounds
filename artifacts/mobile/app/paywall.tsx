@@ -17,6 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { getPrivacyPolicyUrl, getTermsUrl, openLegalPage } from "@/lib/legal";
 import { useSubscription } from "@/lib/revenuecat";
+import { makeTr } from "@/constants/ui-strings";
+import { useApp } from "@/context/AppContext";
 
 const FEATURES_FREE = [
   { label: "Browse all moments & songs", included: true },
@@ -81,6 +83,7 @@ const STORE_ACCOUNT = Platform.OS === "android" ? "Google Play account" : "Apple
 
 export default function PaywallScreen() {
   const theme = useTheme();
+  const tr = makeTr(useApp().preferences.appLanguage);
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const { offerings, isSubscribed, purchase, restore, isPurchasing, isRestoring, isLoading } = useSubscription();
@@ -95,10 +98,10 @@ export default function PaywallScreen() {
       <View style={[styles.container, { paddingTop: insets.top + 20 }]}>
         <View style={styles.successBox}>
           <Feather name="check-circle" size={48} color={theme.gold} />
-          <Text style={styles.successTitle}>You're Pro!</Text>
-          <Text style={styles.successSub}>All features are unlocked. Enjoy Mosaic Beats.</Text>
+          <Text style={styles.successTitle}>{tr("You're Pro!")}</Text>
+          <Text style={styles.successSub}>{tr("All features are unlocked. Enjoy Mosaic Beats.")}</Text>
           <Pressable style={styles.backBtn} onPress={() => router.back()}>
-            <Text style={styles.backBtnText}>Back to app</Text>
+            <Text style={styles.backBtnText}>{tr("Back to app")}</Text>
           </Pressable>
         </View>
       </View>
@@ -116,7 +119,7 @@ export default function PaywallScreen() {
     const pkg = getPackage(key);
     if (!pkg) return "—";
     const { renews, period } = getBillingTerms(pkg);
-    return renews && period ? `${pkg.product.priceString} / ${period}` : pkg.product.priceString;
+    return renews && period ? `${pkg.product.priceString} / ${tr(period)}` : pkg.product.priceString;
   }
 
   function planInfoFor(key: PkgKey) {
@@ -126,7 +129,7 @@ export default function PaywallScreen() {
       return {
         ...info,
         badge: undefined,
-        description: `Full Pro access, billed every ${period ?? "period"}. Renews automatically until you cancel.`,
+        description: tr("Full Pro access, billed every {period}. Renews automatically until you cancel.", { period: tr(period ?? "period") }),
       };
     }
     return info;
@@ -145,14 +148,19 @@ export default function PaywallScreen() {
   const billingDisclosure = !selectedTerms
     ? null
     : selectedTerms.renews
-    ? `Payment is charged to your ${STORE_ACCOUNT} when you confirm the purchase. The subscription renews automatically${selectedTerms.period ? ` every ${selectedTerms.period}` : ""} at the same price unless you cancel at least 24 hours before the end of the current period; renewal is charged within 24 hours before the period ends. Manage or cancel it in your ${STORE_ACCOUNT} settings.`
-    : `One-time payment charged to your ${STORE_ACCOUNT} when you confirm the purchase. This is not a subscription and does not renew.`;
+    ? tr(
+        selectedTerms.period
+          ? "Payment is charged to your {account} when you confirm the purchase. The subscription renews automatically every {period} at the same price unless you cancel at least 24 hours before the end of the current period; renewal is charged within 24 hours before the period ends. Manage or cancel it in your {account} settings."
+          : "Payment is charged to your {account} when you confirm the purchase. The subscription renews automatically at the same price unless you cancel at least 24 hours before the end of the current period; renewal is charged within 24 hours before the period ends. Manage or cancel it in your {account} settings.",
+        { account: tr(STORE_ACCOUNT), period: tr(selectedTerms.period ?? "") },
+      )
+    : tr("One-time payment charged to your {account} when you confirm the purchase. This is not a subscription and does not renew.", { account: tr(STORE_ACCOUNT) });
 
   function handleSelectPlan() {
     const pkg = getPackage(selected);
     if (!pkg) return;
     setConfirmPkg(pkg);
-    setConfirmLabel(`${PLAN_INFO[selected].title} — ${priceFor(selected)}`);
+    setConfirmLabel(`${tr(PLAN_INFO[selected].title)} — ${priceFor(selected)}`);
     setConfirmVisible(true);
   }
 
@@ -179,9 +187,9 @@ export default function PaywallScreen() {
           <Pressable onPress={() => router.back()} style={styles.closeBtn}>
             <Feather name="x" size={22} color={theme.textSecondary} />
           </Pressable>
-          <Text style={styles.eyebrow}>Upgrade to Pro</Text>
+          <Text style={styles.eyebrow}>{tr("Upgrade to Pro")}</Text>
           <Text style={styles.title}>The full Mosaic Beats{"\n"}experience</Text>
-          <Text style={styles.sub}>Music planning for every special moment, without limits.</Text>
+          <Text style={styles.sub}>{tr("Music planning for every special moment, without limits.")}</Text>
         </View>
 
         <View style={styles.plansRow}>
@@ -197,20 +205,20 @@ export default function PaywallScreen() {
               >
                 {info.badge && (
                   <View style={[styles.planBadge, key === "wedding" ? { backgroundColor: theme.gold } : { backgroundColor: theme.accent }]}>
-                    <Text style={styles.planBadgeText}>{info.badge}</Text>
+                    <Text style={styles.planBadgeText}>{tr(info.badge)}</Text>
                   </View>
                 )}
-                <Text style={[styles.planTitle, active && { color: theme.accent }]}>{info.title}</Text>
+                <Text style={[styles.planTitle, active && { color: theme.accent }]}>{tr(info.title)}</Text>
                 <Text style={[styles.planPrice, active && { color: theme.text }]}>{isLoading ? "..." : price}</Text>
               </Pressable>
             );
           })}
         </View>
 
-        <Text style={styles.planDesc}>{planInfoFor(selected).description}</Text>
+        <Text style={styles.planDesc}>{tr(planInfoFor(selected).description)}</Text>
 
         <View style={styles.featureList}>
-          <Text style={styles.featureHeader}>What's included</Text>
+          <Text style={styles.featureHeader}>{tr("What's included")}</Text>
           {FEATURES_PRO.map((f) => (
             <View key={f.label} style={styles.featureRow}>
               <Feather
@@ -218,7 +226,7 @@ export default function PaywallScreen() {
                 size={16}
                 color={f.included ? theme.gold : theme.muted}
               />
-              <Text style={[styles.featureText, !f.included && { color: theme.muted }]}>{f.label}</Text>
+              <Text style={[styles.featureText, !f.included && { color: theme.muted }]}>{tr(f.label)}</Text>
             </View>
           ))}
         </View>
@@ -252,7 +260,7 @@ export default function PaywallScreen() {
           style={styles.restoreBtn}
         >
           <Text style={styles.restoreText}>
-            {isRestoring ? "Restoring..." : "Restore purchases"}
+            {isRestoring ? tr("Restoring...") : tr("Restore purchases")}
           </Text>
         </TouchableOpacity>
 
@@ -263,7 +271,7 @@ export default function PaywallScreen() {
             onPress={() => openLegalPage(getTermsUrl())}
             style={styles.legalLinkText}
           >
-            Terms of Use
+            {tr("Terms of Use")}
           </Text>
           <Text style={styles.legalSeparator}>·</Text>
           <Text
@@ -271,7 +279,7 @@ export default function PaywallScreen() {
             onPress={() => openLegalPage(getPrivacyPolicyUrl())}
             style={styles.legalLinkText}
           >
-            Privacy Policy
+            {tr("Privacy Policy")}
           </Text>
         </View>
       </View>
@@ -284,14 +292,14 @@ export default function PaywallScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
-            <Text style={styles.modalTitle}>Confirm purchase</Text>
+            <Text style={styles.modalTitle}>{tr("Confirm purchase")}</Text>
             <Text style={styles.modalBody}>{confirmLabel}</Text>
             <View style={styles.modalActions}>
               <Pressable style={styles.modalCancel} onPress={() => setConfirmVisible(false)}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
+                <Text style={styles.modalCancelText}>{tr("Cancel")}</Text>
               </Pressable>
               <Pressable style={styles.modalConfirm} onPress={handleConfirmPurchase}>
-                <Text style={styles.modalConfirmText}>Buy now</Text>
+                <Text style={styles.modalConfirmText}>{tr("Buy now")}</Text>
               </Pressable>
             </View>
           </View>

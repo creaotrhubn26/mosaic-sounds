@@ -3,7 +3,7 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Modal,
@@ -18,14 +18,16 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GoogleBrandMark, GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { SignInOptions } from "@/components/SignInOptions";
 import { CULTURES, LANGUAGES, SONG_META, SONG_DATABASE } from "@/constants/data";
 import type { EventType } from "@/constants/data";
 import { getT } from "@/constants/i18n";
+import { makeTr } from "@/constants/ui-strings";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { CulturalConsentModal } from "@/components/CulturalConsent";
 import { hasCulturalConsent, isSensitiveEventType, SENSITIVE_EVENT_TYPES } from "@/lib/cultural-consent";
+import { connectSpotifyAccount, disconnectSpotifyAccount, fetchSpotifyStatus, type SpotifyConnectionStatus } from "@/lib/app-profile-api";
 import { getPrivacyPolicyUrl, getTermsUrl, openLegalPage } from "@/lib/legal";
 import type { PlaybackMode } from "@/lib/profile-state";
 import { useSubscription } from "@/lib/revenuecat";
@@ -139,6 +141,7 @@ function InlineTextRow({ icon, label, hint, value, placeholder, onSave }: {
 function DatePickerRow({ icon, label, hint, value, onSave }: {
   icon: string; label: string; hint?: string; value?: string; onSave: (v: string) => void;
 }) {
+  const tr = makeTr(useApp().preferences.appLanguage);
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
@@ -185,7 +188,7 @@ function DatePickerRow({ icon, label, hint, value, onSave }: {
         </View>
         <View style={styles.settingRight}>
           <Text style={[styles.settingValue, value ? { color: theme.gold } : {}]}>
-            {formatted ?? "Set date"}
+            {formatted ?? tr("Set date")}
           </Text>
           <Feather name="chevron-right" size={16} color={theme.muted} />
         </View>
@@ -198,7 +201,7 @@ function DatePickerRow({ icon, label, hint, value, onSave }: {
           <View style={styles.datePickerHeader}>
             <Text style={styles.datePickerTitle}>{label}</Text>
             <Pressable onPress={() => setShow(false)} style={styles.datePickerDoneBtn}>
-              <Text style={[styles.datePickerDoneText, { color: theme.accent }]}>Done</Text>
+              <Text style={[styles.datePickerDoneText, { color: theme.accent }]}>{tr("Done")}</Text>
             </Pressable>
           </View>
           <DateTimePicker
@@ -229,9 +232,9 @@ export default function SettingsScreen() {
     accountEmail,
     isAuthenticated,
     isAuthBusy,
-    signInWithGoogle,
     logoutAccount,
     deleteAccount,
+    getToken,
     preferences,
     setPreferences,
     setCulturalDataConsent,
@@ -246,13 +249,42 @@ export default function SettingsScreen() {
   } = useApp();
 
   const t = getT(preferences.appLanguage);
+  const tr = makeTr(preferences.appLanguage);
   const eventType = preferences.eventType ?? "wedding";
   const isWedding = eventType === "wedding";
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const [showWebSignOutConfirm, setShowWebSignOutConfirm] = useState(false);
-  const signOutMessage = "Keep a local snapshot on this device and disconnect your Google account?";
+  const signOutMessage = tr("Keep a local copy on this device and sign out of your account?");
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+
+  // Spotify connection (used to save sets as Spotify playlists). Account-bound, so only shown
+  // when signed in.
+  const [spotify, setSpotify] = useState<SpotifyConnectionStatus | null>(null);
+  const [spotifyBusy, setSpotifyBusy] = useState(false);
+  useEffect(() => {
+    if (!isAuthenticated) { setSpotify(null); return; }
+    let cancelled = false;
+    fetchSpotifyStatus(getToken).then((status) => { if (!cancelled) setSpotify(status); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isAuthenticated, getToken]);
+
+  const handleSpotifyPress = async () => {
+    setSpotifyBusy(true);
+    try {
+      if (spotify?.connected) {
+        await disconnectSpotifyAccount(getToken);
+        setSpotify({ connected: false, displayName: null });
+      } else {
+        setSpotify(await connectSpotifyAccount(getToken));
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Spotify connection failed";
+      if (message !== "Spotify connect was cancelled") Alert.alert("Spotify", tr(message));
+    } finally {
+      setSpotifyBusy(false);
+    }
+  };
 
   // Cultural/religious consent (GDPR art. 9): granted from a modal, withdrawn from a switch.
   const consentGranted = hasCulturalConsent(preferences);
@@ -305,7 +337,7 @@ export default function SettingsScreen() {
     ]);
   };
   const deleteAccountMessage =
-    "This permanently deletes your Mosaic Beats account, your synced sets, preferences and notes, and disconnects YouTube. This cannot be undone.\n\nDeleting your account does not cancel an App Store or Google Play subscription — cancel that in your store account settings.";
+    tr("This permanently deletes your Mosaic Beats account, your synced sets, preferences and notes, and disconnects YouTube and Spotify. This cannot be undone.\n\nDeleting your account does not cancel an App Store or Google Play subscription — cancel that in your store account settings.");
 
   const selectedCultures = CULTURES.filter((c) => preferences.cultures.includes(c.id));
   const selectedLanguages = LANGUAGES.filter((l) => preferences.languages.includes(l.id));
@@ -324,7 +356,7 @@ export default function SettingsScreen() {
       await logoutAccount();
     } catch (error) {
       const message = error instanceof Error ? error.message : "Sign out failed";
-      Alert.alert("Could not sign out", message);
+      Alert.alert(tr("Could not sign out"), message);
     }
   };
 
@@ -333,9 +365,9 @@ export default function SettingsScreen() {
       setShowWebSignOutConfirm(true);
       return;
     }
-    Alert.alert("Sign out", signOutMessage, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: () => { void performLogout(); } },
+    Alert.alert(tr("Sign out"), signOutMessage, [
+      { text: tr("Cancel"), style: "cancel" },
+      { text: tr("Sign out"), style: "destructive", onPress: () => { void performLogout(); } },
     ]);
   };
 
@@ -344,17 +376,17 @@ export default function SettingsScreen() {
     try {
       await deleteAccount();
       if (Platform.OS === "web" && typeof window !== "undefined") {
-        window.alert("Your account and synced data have been deleted.");
+        window.alert(tr("Your account and synced data have been deleted."));
       } else {
-        Alert.alert("Account deleted", "Your account and synced data have been deleted.");
+        Alert.alert(tr("Account deleted"), tr("Your account and synced data have been deleted."));
       }
       router.replace("/onboarding");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Account deletion failed";
       if (Platform.OS === "web" && typeof window !== "undefined") {
-        window.alert(`Could not delete account: ${message}`);
+        window.alert(`${tr("Could not delete account")}: ${message}`);
       } else {
-        Alert.alert("Could not delete account", message);
+        Alert.alert(tr("Could not delete account"), message);
       }
     } finally {
       setIsDeletingAccount(false);
@@ -363,14 +395,14 @@ export default function SettingsScreen() {
 
   const handleDeleteAccountPress = () => {
     if (Platform.OS === "web" && typeof window !== "undefined") {
-      if (window.confirm(`Delete account?\n\n${deleteAccountMessage}`)) {
+      if (window.confirm(`${tr("Delete account?")}\n\n${deleteAccountMessage}`)) {
         void performDeleteAccount();
       }
       return;
     }
-    Alert.alert("Delete account?", deleteAccountMessage, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete account", style: "destructive", onPress: () => { void performDeleteAccount(); } },
+    Alert.alert(tr("Delete account?"), deleteAccountMessage, [
+      { text: tr("Cancel"), style: "cancel" },
+      { text: tr("Delete account"), style: "destructive", onPress: () => { void performDeleteAccount(); } },
     ]);
   };
 
@@ -407,8 +439,8 @@ export default function SettingsScreen() {
         contentContainerStyle={[styles.scroll, { paddingTop: topPad + 16, paddingBottom: 120 }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>Settings</Text>
-        <Text style={styles.subtitle}>Customize your music planning experience</Text>
+        <Text style={styles.title}>{tr("Settings")}</Text>
+        <Text style={styles.subtitle}>{tr("Customize your music planning experience")}</Text>
 
         {/* Pro banner */}
         {!isSubscribed ? (
@@ -425,8 +457,8 @@ export default function SettingsScreen() {
               <View style={styles.proBannerLeft}>
                 <Feather name="star" size={18} color="#fff" />
                 <View>
-                  <Text style={styles.proBannerTitle}>Upgrade to Pro</Text>
-                  <Text style={styles.proBannerSub}>Unlimited sets · DJ Mode · Cloud sync</Text>
+                  <Text style={styles.proBannerTitle}>{tr("Upgrade to Pro")}</Text>
+                  <Text style={styles.proBannerSub}>{tr("Unlimited sets · DJ Mode · Cloud sync")}</Text>
                 </View>
               </View>
               <Feather name="arrow-right" size={18} color="#fff" />
@@ -435,25 +467,27 @@ export default function SettingsScreen() {
         ) : (
           <View style={styles.proActiveBanner}>
             <Feather name="check-circle" size={16} color={theme.gold} />
-            <Text style={styles.proActiveBannerText}>Pro is active — all features unlocked</Text>
+            <Text style={styles.proActiveBannerText}>{tr("Pro is active — all features unlocked")}</Text>
           </View>
         )}
 
         {/* Account */}
         <View style={styles.section}>
-          <SectionTitle>Account</SectionTitle>
+          <SectionTitle>{tr("Account")}</SectionTitle>
           <View style={styles.card}>
             <View style={styles.accountCardBody}>
               <View style={styles.accountHeaderRow}>
-                <GoogleBrandMark size={18} framed />
+                <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: `${theme.gold}18` }}>
+                  <Feather name="cloud" size={17} color={theme.gold} />
+                </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.accountTitle}>
-                    {isAuthenticated ? "Google sync is active" : "Sync across devices"}
+                    {isAuthenticated ? tr("Cloud sync is active") : tr("Sync across devices")}
                   </Text>
                   <Text style={styles.accountCopy}>
                     {isAuthenticated
-                      ? `Signed in as ${accountEmail ?? "your Google account"}. Your sets and preferences sync to the cloud and follow you across devices.`
-                      : "Use Google OAuth to connect this device to one persistent cloud profile."}
+                      ? tr("Signed in as {email}. Your sets and preferences sync to the cloud and follow you across devices.", { email: accountEmail ?? tr("your account") })
+                      : tr("Optional: sign in to keep your sets and preferences on all your devices.")}
                   </Text>
                 </View>
               </View>
@@ -461,7 +495,30 @@ export default function SettingsScreen() {
                 <View style={styles.accountActions}>
                   <View style={styles.accountStatusPill}>
                     <Feather name="check-circle" size={14} color={theme.accent} />
-                    <Text style={styles.accountStatusText}>Synced</Text>
+                    <Text style={styles.accountStatusText}>{tr("Synced")}</Text>
+                  </View>
+                  <View style={styles.spotifyRow}>
+                    <Feather name="music" size={16} color="#1DB954" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.spotifyTitle}>{tr("Spotify")}</Text>
+                      <Text style={styles.spotifySub} numberOfLines={1}>
+                        {spotify?.connected
+                          ? (spotify.displayName
+                            ? tr("Connected as {name} — save sets as playlists", { name: spotify.displayName })
+                            : tr("Connected — save sets as playlists"))
+                          : tr("Connect to save sets as Spotify playlists")}
+                      </Text>
+                    </View>
+                    <Pressable
+                      disabled={spotifyBusy || spotify === null}
+                      onPress={() => { void handleSpotifyPress(); }}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.spotifyButton, { opacity: pressed || spotifyBusy ? 0.7 : 1 }]}
+                    >
+                      <Text style={styles.spotifyButtonText}>
+                        {spotifyBusy ? "…" : spotify?.connected ? tr("Disconnect") : tr("Connect")}
+                      </Text>
+                    </Pressable>
                   </View>
                   <Pressable
                     disabled={isAuthBusy}
@@ -469,7 +526,7 @@ export default function SettingsScreen() {
                     style={({ pressed }) => [styles.authSecondaryButton, { opacity: pressed || isAuthBusy ? 0.75 : 1 }]}
                   >
                     <Text style={styles.authSecondaryButtonText}>
-                      {isAuthBusy && !isDeletingAccount ? "Signing out..." : "Sign out"}
+                      {isAuthBusy && !isDeletingAccount ? tr("Signing out...") : tr("Sign out")}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -479,25 +536,12 @@ export default function SettingsScreen() {
                     style={({ pressed }) => [styles.deleteAccountButton, { opacity: pressed || isAuthBusy ? 0.75 : 1 }]}
                   >
                     <Text style={styles.deleteAccountButtonText}>
-                      {isDeletingAccount ? "Deleting account..." : "Delete account"}
+                      {isDeletingAccount ? tr("Deleting account...") : tr("Delete account")}
                     </Text>
                   </Pressable>
                 </View>
               ) : (
-                <GoogleSignInButton
-                  busy={isAuthBusy}
-                  busyLabel="Connecting..."
-                  onPress={async () => {
-                    try {
-                      await signInWithGoogle();
-                    } catch (error) {
-                      const message = error instanceof Error ? error.message : "Google sign-in failed";
-                      if (message !== "Google sign-in was cancelled") {
-                        Alert.alert("Could not connect Google", message);
-                      }
-                    }
-                  }}
-                />
+                <SignInOptions />
               )}
             </View>
           </View>
@@ -510,7 +554,7 @@ export default function SettingsScreen() {
             <InlineTextRow
               icon="users"
               label={t.settings.namesLabel(eventType)}
-              hint={isWedding ? "Shown on countdown and sets" : undefined}
+              hint={isWedding ? tr("Shown on countdown and sets") : undefined}
               value={preferences.coupleNames}
               placeholder={t.settings.namesPlaceholder(eventType)}
               onSave={(v) => setPreferences({ coupleNames: v || undefined })}
@@ -519,7 +563,7 @@ export default function SettingsScreen() {
             <DatePickerRow
               icon="calendar"
               label={t.settings.eventDate}
-              hint="Sets countdown on home"
+              hint={tr("Sets countdown on home")}
               value={preferences.weddingDate}
               onSave={(v) => setPreferences({ weddingDate: v || undefined })}
             />
@@ -528,14 +572,14 @@ export default function SettingsScreen() {
 
         {/* Appearance */}
         <View style={styles.section}>
-          <SectionTitle>Appearance</SectionTitle>
+          <SectionTitle>{tr("Appearance")}</SectionTitle>
           <View style={styles.card}>
             <View style={styles.settingRow}>
               <View style={styles.settingLeft}>
                 <Feather name="moon" size={18} color={theme.gold} />
                 <View>
-                  <Text style={styles.settingLabel}>Dark Mode</Text>
-                  <Text style={styles.settingHint}>{preferences.themeMode === "light" ? "Light mode is on" : "Dark mode is on"}</Text>
+                  <Text style={styles.settingLabel}>{tr("Dark Mode")}</Text>
+                  <Text style={styles.settingHint}>{preferences.themeMode === "light" ? tr("Light mode is on") : tr("Dark mode is on")}</Text>
                 </View>
               </View>
               <Switch
@@ -549,7 +593,7 @@ export default function SettingsScreen() {
             <View style={[styles.settingRow, { flexDirection: "column", alignItems: "flex-start", gap: 12 }]}>
               <View style={styles.settingLeft}>
                 <Feather name="droplet" size={18} color={theme.gold} />
-                <Text style={styles.settingLabel}>Accent Color</Text>
+                <Text style={styles.settingLabel}>{tr("Accent Color")}</Text>
               </View>
               <View style={styles.accentRow}>
                 {ACCENT_COLORS.map(ac => (
@@ -630,7 +674,7 @@ export default function SettingsScreen() {
             <View style={styles.divider} />
             <SettingRow
               icon="message-square"
-              label="Languages"
+              label={tr("Languages")}
               value={selectedLanguages.length > 0 ? selectedLanguages.map((l) => l.label).join(", ") : t.common.any}
               onPress={() => router.push("/onboarding")}
             />
@@ -639,24 +683,24 @@ export default function SettingsScreen() {
 
         {/* Music Vibe */}
         <View style={styles.section}>
-          <SectionTitle>Music Vibe</SectionTitle>
+          <SectionTitle>{tr("Music Vibe")}</SectionTitle>
           <View style={styles.card}>
             <View style={styles.cardInner}>
-              <Text style={styles.cardLabel}>Traditional vs Modern</Text>
-              <VibeSlider value={preferences.vibe} onChange={(v) => setPreferences({ vibe: v })} leftLabel="Traditional" rightLabel="Modern" />
+              <Text style={styles.cardLabel}>{tr("Traditional vs Modern")}</Text>
+              <VibeSlider value={preferences.vibe} onChange={(v) => setPreferences({ vibe: v })} leftLabel={tr("Traditional")} rightLabel={tr("Modern")} />
             </View>
             <View style={styles.divider} />
             <View style={styles.cardInner}>
-              <Text style={styles.cardLabel}>Energy Level</Text>
-              <VibeSlider value={preferences.energy} onChange={(v) => setPreferences({ energy: v })} leftLabel="Chill" rightLabel="High Energy" />
+              <Text style={styles.cardLabel}>{tr("Energy Level")}</Text>
+              <VibeSlider value={preferences.energy} onChange={(v) => setPreferences({ energy: v })} leftLabel={tr("Chill")} rightLabel={tr("High Energy")} />
             </View>
             <View style={styles.divider} />
             <View style={styles.settingRow}>
               <View style={styles.settingLeft}>
                 <Feather name="shield" size={18} color={theme.gold} />
                 <View>
-                  <Text style={styles.settingLabel}>Family Friendly</Text>
-                  <Text style={styles.settingHint}>Clean lyrics only</Text>
+                  <Text style={styles.settingLabel}>{tr("Family Friendly")}</Text>
+                  <Text style={styles.settingHint}>{tr("Clean lyrics only")}</Text>
                 </View>
               </View>
               <Switch
@@ -671,14 +715,14 @@ export default function SettingsScreen() {
 
         {/* Playback */}
         <View style={styles.section}>
-          <SectionTitle>Playback</SectionTitle>
+          <SectionTitle>{tr("Playback")}</SectionTitle>
           <View style={styles.card}>
             <View style={styles.cardInner}>
               <View style={styles.settingLeft}>
                 <Feather name="headphones" size={18} color={theme.gold} />
                 <View>
-                  <Text style={styles.settingLabel}>How songs should play</Text>
-                  <Text style={styles.settingHint}>Full song only works when a track has its own audio source.</Text>
+                  <Text style={styles.settingLabel}>{tr("How songs should play")}</Text>
+                  <Text style={styles.settingHint}>{tr("Full song only works when a track has its own audio source.")}</Text>
                 </View>
               </View>
               <View style={styles.playbackOptions}>
@@ -689,9 +733,9 @@ export default function SettingsScreen() {
                     style={[styles.playbackOption, (preferences.playbackMode ?? "preview_only") === option.id && styles.playbackOptionActive]}
                   >
                     <Text style={[styles.playbackOptionLabel, (preferences.playbackMode ?? "preview_only") === option.id && styles.playbackOptionLabelActive]}>
-                      {option.label}
+                      {tr(option.label)}
                     </Text>
-                    <Text style={styles.playbackOptionHint}>{option.hint}</Text>
+                    <Text style={styles.playbackOptionHint}>{tr(option.hint)}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -701,12 +745,12 @@ export default function SettingsScreen() {
 
         {/* Behaviour */}
         <View style={styles.section}>
-          <SectionTitle>Behaviour</SectionTitle>
+          <SectionTitle>{tr("Behaviour")}</SectionTitle>
           <View style={styles.card}>
             <View style={styles.settingRow}>
               <View style={styles.settingLeft}>
                 <Feather name="smartphone" size={18} color={theme.gold} />
-                <Text style={styles.settingLabel}>Haptic Feedback</Text>
+                <Text style={styles.settingLabel}>{tr("Haptic Feedback")}</Text>
               </View>
               <View style={styles.hapticRow}>
                 {(["none", "light", "full"] as const).map(level => (
@@ -716,7 +760,7 @@ export default function SettingsScreen() {
                     style={[styles.hapticChip, (preferences.hapticLevel ?? "full") === level && styles.hapticChipActive]}
                   >
                     <Text style={[styles.hapticChipText, (preferences.hapticLevel ?? "full") === level && styles.hapticChipTextActive]}>
-                      {level.charAt(0).toUpperCase() + level.slice(1)}
+                      {tr(level.charAt(0).toUpperCase() + level.slice(1))}
                     </Text>
                   </Pressable>
                 ))}
@@ -727,8 +771,8 @@ export default function SettingsScreen() {
               <View style={styles.settingLeft}>
                 <Feather name="eye-off" size={18} color={theme.gold} />
                 <View>
-                  <Text style={styles.settingLabel}>Collapse Unplanned</Text>
-                  <Text style={styles.settingHint}>Hide moments with no songs</Text>
+                  <Text style={styles.settingLabel}>{tr("Collapse Unplanned")}</Text>
+                  <Text style={styles.settingHint}>{tr("Hide moments with no songs")}</Text>
                 </View>
               </View>
               <Switch
@@ -743,32 +787,32 @@ export default function SettingsScreen() {
 
         {/* Stats */}
         <View style={styles.section}>
-          <SectionTitle>Stats</SectionTitle>
+          <SectionTitle>{tr("Stats")}</SectionTitle>
           <View style={styles.card}>
             <View style={styles.statsRow}>
               <View style={styles.statItem}>
                 <Text style={styles.statNumber}>{sets.length}</Text>
-                <Text style={styles.statLabel}>Sets</Text>
+                <Text style={styles.statLabel}>{tr("Sets")}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
                 <Text style={styles.statNumber}>{sets.reduce((a, s) => a + s.songs.length, 0)}</Text>
-                <Text style={styles.statLabel}>Songs</Text>
+                <Text style={styles.statLabel}>{tr("Songs")}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
                 <Text style={styles.statNumber}>{likedSongIds.length}</Text>
-                <Text style={styles.statLabel}>Liked</Text>
+                <Text style={styles.statLabel}>{tr("Liked")}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
                 <Text style={styles.statNumber}>{alreadyPlayedSongIds.length}</Text>
-                <Text style={styles.statLabel}>Played</Text>
+                <Text style={styles.statLabel}>{tr("Played")}</Text>
               </View>
               <View style={styles.statDivider} />
               <View style={styles.statItem}>
                 <Text style={styles.statNumber}>{customMoments.length}</Text>
-                <Text style={styles.statLabel}>Custom</Text>
+                <Text style={styles.statLabel}>{tr("Custom")}</Text>
               </View>
             </View>
             {sets.length > 0 && (
@@ -779,7 +823,7 @@ export default function SettingsScreen() {
                     <Feather name="clock" size={18} color={theme.gold} />
                     <View>
                       <Text style={styles.settingLabel}>{t.settings.totalRuntime}</Text>
-                      <Text style={styles.settingHint}>Sum of all your playlist sets</Text>
+                      <Text style={styles.settingHint}>{tr("Sum of all your playlist sets")}</Text>
                     </View>
                   </View>
                   <Text style={[styles.settingValue, { color: theme.accent }]}>{totalRuntimeLabel}</Text>
@@ -792,7 +836,7 @@ export default function SettingsScreen() {
         {/* Avoid List */}
         {avoidList.length > 0 && (
           <View style={styles.section}>
-            <SectionTitle>Avoid List</SectionTitle>
+            <SectionTitle>{tr("Avoid List")}</SectionTitle>
             <View style={styles.card}>
               {avoidList.map((entry, i) => (
                 <View key={entry.songId}>
@@ -818,7 +862,7 @@ export default function SettingsScreen() {
         {/* Request Log */}
         {requestLog.length > 0 && (
           <View style={styles.section}>
-            <SectionTitle>Song Request Log</SectionTitle>
+            <SectionTitle>{tr("Song Request Log")}</SectionTitle>
             <View style={styles.card}>
               {requestLog.map((entry, i) => (
                 <View key={entry.songId}>
@@ -846,7 +890,7 @@ export default function SettingsScreen() {
 
         {/* Legal */}
         <View style={styles.section}>
-          <SectionTitle>Legal</SectionTitle>
+          <SectionTitle>{tr("Legal")}</SectionTitle>
           <View style={styles.card}>
             <Pressable
               onPress={() => openLegalPage(getPrivacyPolicyUrl())}
@@ -854,7 +898,7 @@ export default function SettingsScreen() {
               style={({ pressed }) => [styles.legalRow, { opacity: pressed ? 0.75 : 1 }]}
             >
               <Feather name="shield" size={16} color={theme.textSecondary} />
-              <Text style={styles.legalRowText}>Privacy Policy</Text>
+              <Text style={styles.legalRowText}>{tr("Privacy Policy")}</Text>
               <Feather name="external-link" size={14} color={theme.muted} />
             </Pressable>
             <View style={styles.divider} />
@@ -864,7 +908,7 @@ export default function SettingsScreen() {
               style={({ pressed }) => [styles.legalRow, { opacity: pressed ? 0.75 : 1 }]}
             >
               <Feather name="file-text" size={16} color={theme.textSecondary} />
-              <Text style={styles.legalRowText}>Terms of Use</Text>
+              <Text style={styles.legalRowText}>{tr("Terms of Use")}</Text>
               <Feather name="external-link" size={14} color={theme.muted} />
             </Pressable>
             <View style={styles.divider} />
@@ -889,10 +933,10 @@ export default function SettingsScreen() {
 
         <Pressable
           onPress={() => {
-            Alert.alert("Reset Preferences", "Reset preferences and redo onboarding? Your sets and liked songs are kept.", [
-              { text: "Cancel", style: "cancel" },
+            Alert.alert(tr("Reset Preferences"), tr("Reset preferences and redo onboarding? Your sets and liked songs are kept."), [
+              { text: tr("Cancel"), style: "cancel" },
               {
-                text: "Reset",
+                text: tr("Reset"),
                 style: "destructive",
                 onPress: () => {
                   setPreferences({
@@ -913,7 +957,7 @@ export default function SettingsScreen() {
           }}
           style={styles.resetBtn}
         >
-          <Text style={styles.resetText}>Reset & Redo Onboarding</Text>
+          <Text style={styles.resetText}>{tr("Reset & Redo Onboarding")}</Text>
         </Pressable>
       </ScrollView>
 
@@ -932,7 +976,7 @@ export default function SettingsScreen() {
               <View style={styles.confirmIconWrap}>
                 <Feather name="log-out" size={18} color={theme.text} />
               </View>
-              <Text style={styles.confirmTitle}>Sign out?</Text>
+              <Text style={styles.confirmTitle}>{tr("Sign out?")}</Text>
               <Text style={styles.confirmCopy}>{signOutMessage}</Text>
               <View style={styles.confirmActions}>
                 <Pressable
@@ -940,14 +984,14 @@ export default function SettingsScreen() {
                   onPress={() => setShowWebSignOutConfirm(false)}
                   style={({ pressed }) => [styles.confirmCancelButton, { opacity: pressed || isAuthBusy ? 0.75 : 1 }]}
                 >
-                  <Text style={styles.confirmCancelText}>Stay signed in</Text>
+                  <Text style={styles.confirmCancelText}>{tr("Stay signed in")}</Text>
                 </Pressable>
                 <Pressable
                   disabled={isAuthBusy}
                   onPress={() => { setShowWebSignOutConfirm(false); void performLogout(); }}
                   style={({ pressed }) => [styles.confirmPrimaryButton, isAuthBusy && styles.confirmPrimaryButtonBusy, { opacity: pressed || isAuthBusy ? 0.85 : 1 }]}
                 >
-                  <Text style={styles.confirmPrimaryText}>{isAuthBusy ? "Signing out..." : "Sign out"}</Text>
+                  <Text style={styles.confirmPrimaryText}>{isAuthBusy ? tr("Signing out...") : tr("Sign out")}</Text>
                 </Pressable>
               </View>
             </View>
@@ -964,7 +1008,7 @@ const GUIDE_STEPS = [
     icon: "play-circle" as const,
     title: "Getting started",
     steps: [
-      "Sign in with Google on the splash screen so your data syncs across devices.",
+      "Optionally sign in with Apple or Google so your data syncs across devices.",
       "Run through onboarding to set your event type, date, cultures, and vibe.",
       "On the Home tab you'll see all moments for your event — tap one to begin.",
     ],
@@ -1008,7 +1052,7 @@ const GUIDE_STEPS = [
     title: "Cloud sync & sharing",
     steps: [
       "All your sets and liked songs sync automatically when you're signed in.",
-      "Install the app on another device and sign in with the same Google account — everything appears instantly.",
+      "Install the app on another device and sign in with the same account — everything appears instantly.",
       "Share a set with your DJ by exporting it from inside the set screen.",
     ],
   },
@@ -1025,10 +1069,11 @@ const GUIDE_STEPS = [
 ];
 
 function AppGuide({ theme, styles }: { theme: AppTheme; styles: ReturnType<typeof makeStyles> }) {
+  const tr = makeTr(useApp().preferences.appLanguage);
   const [openId, setOpenId] = useState<string | null>(null);
   return (
     <View style={styles.section}>
-      <SectionTitle>How to use Mosaic Beats</SectionTitle>
+      <SectionTitle>{tr("How to use Mosaic Beats")}</SectionTitle>
       <View style={styles.card}>
         {GUIDE_STEPS.map((step, i) => {
           const open = openId === step.id;
@@ -1043,7 +1088,7 @@ function AppGuide({ theme, styles }: { theme: AppTheme; styles: ReturnType<typeo
                   <View style={styles.guideIconWrap}>
                     <Feather name={step.icon} size={14} color={theme.accent} />
                   </View>
-                  <Text style={styles.guideTitle}>{step.title}</Text>
+                  <Text style={styles.guideTitle}>{tr(step.title)}</Text>
                 </View>
                 <Feather name={open ? "chevron-up" : "chevron-down"} size={16} color={theme.muted} />
               </Pressable>
@@ -1054,7 +1099,7 @@ function AppGuide({ theme, styles }: { theme: AppTheme; styles: ReturnType<typeo
                       <View style={styles.guideStepNum}>
                         <Text style={styles.guideStepNumText}>{j + 1}</Text>
                       </View>
-                      <Text style={styles.guideStepText}>{s}</Text>
+                      <Text style={styles.guideStepText}>{tr(s)}</Text>
                     </View>
                   ))}
                 </View>
@@ -1125,6 +1170,11 @@ function makeStyles(t: AppTheme) {
     deleteAccountButtonText: { color: t.accent, fontFamily: "Poppins_500Medium", fontSize: 13 },
     legalRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
     legalRowText: { flex: 1, color: t.text, fontFamily: "Poppins_500Medium", fontSize: 14 },
+    spotifyRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
+    spotifyTitle: { color: t.text, fontFamily: "Poppins_600SemiBold", fontSize: 13 },
+    spotifySub: { color: t.textSecondary, fontFamily: "Poppins_400Regular", fontSize: 12 },
+    spotifyButton: { borderWidth: 1, borderColor: "#1DB95455", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 6 },
+    spotifyButtonText: { color: "#1DB954", fontFamily: "Poppins_600SemiBold", fontSize: 12 },
     legalRowHint: { color: t.muted, fontFamily: "Poppins_400Regular", fontSize: 12 },
     cardInner: { paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
     cardLabel: { color: t.text, fontFamily: "Poppins_500Medium", fontSize: 14 },

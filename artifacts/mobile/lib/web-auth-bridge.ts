@@ -1,4 +1,4 @@
-export type WebAuthFlow = "youtube";
+export type WebAuthFlow = "youtube" | "spotify";
 
 const WEB_AUTH_MESSAGE_TYPE = "mosaicbeats:web-auth-result";
 const WEB_AUTH_STORAGE_PREFIX = "mosaicbeats:web-auth-result:";

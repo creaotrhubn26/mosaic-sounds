@@ -1,19 +1,15 @@
 import { Router } from "express";
 import { z } from "zod";
+import { pool } from "@workspace/db";
 
+// Expo push tokens per device, stored in Postgres (serverless instances share no memory).
 const router = Router();
 
 const PushTokenSchema = z.object({
-  clientId: z.string(),
-  token: z.string(),
+  clientId: z.string().min(1).max(200),
+  token: z.string().min(1).max(300),
   platform: z.enum(["ios", "android", "web"]).optional(),
 });
-
-const pushTokenStore = new Map<string, { token: string; platform?: string; updatedAt: string }>();
-
-export function forgetPushToken(clientId: string): void {
-  pushTokenStore.delete(clientId);
-}
 
 router.post("/push/register", async (req, res) => {
   const parsed = PushTokenSchema.safeParse(req.body);
@@ -21,12 +17,17 @@ router.post("/push/register", async (req, res) => {
     return res.status(400).json({ error: "Invalid body", details: parsed.error.flatten() });
   }
   const { clientId, token, platform } = parsed.data;
-  pushTokenStore.set(clientId, { token, platform, updatedAt: new Date().toISOString() });
+  await pool.query(
+    `insert into mosaic_beats.push_tokens (client_id, token, platform, updated_at)
+       values ($1, $2, $3, now())
+     on conflict (client_id) do update set token = excluded.token, platform = excluded.platform, updated_at = now()`,
+    [clientId, token, platform ?? null],
+  );
   return res.json({ ok: true });
 });
 
-router.delete("/push/register/:clientId", (req, res) => {
-  pushTokenStore.delete(req.params.clientId);
+router.delete("/push/register/:clientId", async (req, res) => {
+  await pool.query("delete from mosaic_beats.push_tokens where client_id = $1", [req.params.clientId]);
   res.json({ ok: true });
 });
 
@@ -36,23 +37,28 @@ export async function sendPushNotification(params: {
   body: string;
   data?: Record<string, unknown>;
 }): Promise<boolean> {
-  const stored = pushTokenStore.get(params.clientId);
-  if (!stored) return false;
-
   try {
+    const stored = await pool.query<{ token: string }>(
+      "select token from mosaic_beats.push_tokens where client_id = $1",
+      [params.clientId],
+    );
+    const token = stored.rows[0]?.token;
+    if (!token) return false;
+
     const response = await fetch("https://exp.host/--/api/v2/push/send", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
-        to: stored.token,
+        to: token,
         title: params.title,
         body: params.body,
         data: params.data ?? {},
         sound: "default",
         priority: "high",
       }),
+      signal: AbortSignal.timeout(8000),
     });
-    const result = await response.json() as { data?: { status?: string } };
+    const result = (await response.json()) as { data?: { status?: string } };
     return result?.data?.status === "ok";
   } catch (err) {
     console.warn("Push notification failed:", err);

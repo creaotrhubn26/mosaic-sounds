@@ -2,7 +2,10 @@ openapi: 3.1.0
 info:
   title: Api
   version: 0.1.0
-  description: Music Match for Weddings API
+  description: >
+    Mosaic Beats API. Documents the endpoints whose request/response validation is generated from
+    this file (orval → @workspace/api-zod). Other routes (auth, app state, YouTube, guest requests,
+    push, legal pages, album art, previews) are defined directly in artifacts/api-server/src/routes.
 servers:
   - url: /api
     description: Base API path
@@ -11,8 +14,6 @@ tags:
     description: Health operations
   - name: songs
     description: Song recommendations
-  - name: sets
-    description: User setlists
 paths:
   /healthz:
     get:
@@ -26,51 +27,96 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
-  /songs/recommend:
+  /music/search:
     get:
-      operationId: getSongRecommendations
+      operationId: searchMusic
       tags: [songs]
-      summary: Get song recommendations
+      summary: Search the Spotify or Apple Music catalogue to import a song
       parameters:
-        - name: moment
+        - name: provider
           in: query
           required: true
           schema:
             type: string
-        - name: cultures
+            enum: [spotify, apple_music]
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+        - name: country
           in: query
           required: false
           schema:
             type: string
-        - name: languages
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: vibe
-          in: query
-          required: false
-          schema:
-            type: number
-        - name: energy
-          in: query
-          required: false
-          schema:
-            type: number
-        - name: cleanLyrics
-          in: query
-          required: false
-          schema:
-            type: boolean
+            pattern: "^[a-z]{2}$"
       responses:
         "200":
-          description: Song recommendations
+          description: Matching tracks
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Song"
+                $ref: "#/components/schemas/MusicSearchResponse"
+        "503":
+          description: Provider not configured or busy
+  /spotify/connect:
+    post:
+      operationId: startSpotifyConnect
+      tags: [songs]
+      summary: Start connecting the signed-in account to Spotify (returns the authorize URL)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpotifyConnectRequest"
+      responses:
+        "200":
+          description: Spotify authorize URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [startUrl]
+                properties:
+                  startUrl:
+                    type: string
+  /spotify/playlists:
+    post:
+      operationId: createSpotifyPlaylist
+      tags: [songs]
+      summary: Create a private Spotify playlist from a set (signed-in, connected account)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpotifyPlaylistRequest"
+      responses:
+        "200":
+          description: Created playlist
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [playlistUrl, addedCount, unmatched]
+                properties:
+                  playlistUrl:
+                    type: string
+                  addedCount:
+                    type: integer
+                  unmatched:
+                    type: array
+                    items:
+                      type: object
+                      required: [title, artist]
+                      properties:
+                        title:
+                          type: string
+                        artist:
+                          type: string
   /ai/picks:
     post:
       operationId: getAiPicks
@@ -97,93 +143,73 @@ paths:
           description: Invalid request
         "503":
           description: AI unavailable — use local scoring
-  /sets:
-    get:
-      operationId: getUserSets
-      tags: [sets]
-      summary: Get all user sets
-      responses:
-        "200":
-          description: User sets
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/WeddingSet"
-    post:
-      operationId: createSet
-      tags: [sets]
-      summary: Create a new set
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateSetRequest"
-      responses:
-        "201":
-          description: Created set
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WeddingSet"
-  /sets/{id}:
-    get:
-      operationId: getSet
-      tags: [sets]
-      summary: Get a set by ID
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Wedding set
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WeddingSet"
-    put:
-      operationId: updateSet
-      tags: [sets]
-      summary: Update a set
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateSetRequest"
-      responses:
-        "200":
-          description: Updated set
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WeddingSet"
-    delete:
-      operationId: deleteSet
-      tags: [sets]
-      summary: Delete a set
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: Deleted
 components:
   schemas:
+    SpotifyConnectRequest:
+      type: object
+      required: [redirectUri]
+      properties:
+        redirectUri:
+          type: string
+          maxLength: 500
+    SpotifyPlaylistRequest:
+      type: object
+      required: [name, tracks]
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 300
+        tracks:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [title, artist]
+            properties:
+              title:
+                type: string
+                maxLength: 200
+              artist:
+                type: string
+                maxLength: 200
+              spotifyId:
+                type: [string, "null"]
+                maxLength: 64
+    MusicSearchResponse:
+      type: object
+      required: [tracks]
+      properties:
+        tracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicTrack"
+    MusicTrack:
+      type: object
+      required: [provider, id, title, artist, album, artworkUrl, previewUrl, url, durationMs]
+      properties:
+        provider:
+          type: string
+          enum: [spotify, apple_music]
+        id:
+          type: string
+        title:
+          type: string
+        artist:
+          type: string
+        album:
+          type: [string, "null"]
+        artworkUrl:
+          type: [string, "null"]
+        previewUrl:
+          type: [string, "null"]
+        url:
+          type: string
+        durationMs:
+          type: [integer, "null"]
     AiPicksRequest:
       type: object
       required: [appLanguage, eventType, cultures, languages, moments, songCandidates]
@@ -299,101 +325,3 @@ components:
           type: string
       required:
         - status
-    Song:
-      type: object
-      properties:
-        id:
-          type: string
-        title:
-          type: string
-        artist:
-          type: string
-        youtubeVideoId:
-          type: string
-        energyScore:
-          type: number
-        dholScore:
-          type: number
-        danceability:
-          type: number
-        moments:
-          type: array
-          items:
-            type: string
-        cultureTags:
-          type: array
-          items:
-            type: string
-        languageTags:
-          type: array
-          items:
-            type: string
-        tags:
-          type: array
-          items:
-            type: string
-        familyFriendly:
-          type: boolean
-        bpmRange:
-          type: string
-      required:
-        - id
-        - title
-        - artist
-        - youtubeVideoId
-        - energyScore
-        - dholScore
-        - danceability
-        - moments
-        - cultureTags
-        - languageTags
-        - tags
-        - familyFriendly
-    WeddingSet:
-      type: object
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-        moment:
-          type: string
-        songs:
-          type: array
-          items:
-            $ref: "#/components/schemas/Song"
-        createdAt:
-          type: string
-        updatedAt:
-          type: string
-      required:
-        - id
-        - name
-        - moment
-        - songs
-        - createdAt
-        - updatedAt
-    CreateSetRequest:
-      type: object
-      properties:
-        name:
-          type: string
-        moment:
-          type: string
-        songs:
-          type: array
-          items:
-            $ref: "#/components/schemas/Song"
-      required:
-        - name
-        - moment
-        - songs
-    UpdateSetRequest:
-      type: object
-      properties:
-        name:
-          type: string
-        songs:
-          type: array
-          items:
-            $ref: "#/components/schemas/Song"

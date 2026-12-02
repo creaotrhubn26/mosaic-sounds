@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WEDDING_MOMENTS } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
 import { usePlayback } from "@/context/PlaybackContext";
-import { getYouTubeVideoId } from "@/lib/song-overrides";
+import { youTubeUrlForSong } from "@/lib/song-overrides";
 import { FeatureSpotlight } from "@/components/ui/FeatureSpotlight";
 import { EnergyBar } from "@/components/ui/EnergyBar";
 
@@ -96,7 +96,7 @@ export default function DJModeScreen() {
 
   const openYouTube = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Linking.openURL(`https://www.youtube.com/watch?v=${getYouTubeVideoId(song)}`);
+    Linking.openURL(youTubeUrlForSong(song));
   };
 
   const handlePreviewPlayback = async () => {

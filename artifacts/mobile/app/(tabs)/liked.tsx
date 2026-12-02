@@ -23,6 +23,7 @@ import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { useLazySongThumbnails } from "@/lib/lazy-song-thumbnails";
 import { SongCard } from "@/components/SongCard";
+import { youTubeUrlForSong } from "@/lib/song-overrides";
 
 type FilterMode = "all" | "week" | string;
 
@@ -74,7 +75,7 @@ export default function LikedScreen() {
       header,
       `${likedSongs.length} songs`,
       "",
-      ...likedSongs.map((s, i) => `${i + 1}. ${s.title} — ${s.artist}\n   ▶ https://youtu.be/${s.youtubeVideoId}`),
+      ...likedSongs.map((s, i) => `${i + 1}. ${s.title} — ${s.artist}\n   ▶ ${youTubeUrlForSong(s)}`),
       "",
       "Made with Mosaic Beats",
     ];

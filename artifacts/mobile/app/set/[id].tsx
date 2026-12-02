@@ -56,13 +56,16 @@ import { WEDDING_MOMENTS, SONG_META } from "@/constants/data";
 import type { Song } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
 import { resolveApiBaseUrl } from "@/lib/app-profile-api";
-import { getYouTubeVideoId } from "@/lib/song-overrides";
+import { getYouTubeVideoId, songThumbnailUri, youTubeUrlForSong } from "@/lib/song-overrides";
 import { Snackbar } from "@/components/ui/Snackbar";
 import { usePlayback } from "@/context/PlaybackContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import {
+  connectSpotifyAccount,
   connectYouTubeAccount,
+  createSpotifyPlaylist,
   createYouTubePlaylist,
+  fetchSpotifyStatus,
   fetchYouTubeStatus,
 } from "@/lib/app-profile-api";
 import { EnergyBar } from "@/components/ui/EnergyBar";
@@ -128,6 +131,7 @@ export default function SetDetailScreen() {
   const [reorderData, setReorderData] = useState<Song[]>([]);
   const [showQRModal, setShowQRModal] = useState(false);
   const [creatingYouTubePlaylist, setCreatingYouTubePlaylist] = useState(false);
+  const [creatingSpotifyPlaylist, setCreatingSpotifyPlaylist] = useState(false);
   const storyCardRef = useRef<View>(null);
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const [brokenSong, setBrokenSong] = useState<Song | null>(null);
@@ -218,7 +222,7 @@ export default function SetDetailScreen() {
             `   Artist: ${s.artist}`,
             `   ${[bpm, energy].filter(Boolean).join("  |  ")}`,
             note ? `   NOTE: ${note}` : "",
-            `   https://youtu.be/${s.youtubeVideoId}`,
+            `   ${youTubeUrlForSong(s)}`,
             "",
           ].filter(l => l !== undefined).join("\n");
         }),
@@ -234,7 +238,7 @@ export default function SetDetailScreen() {
       "",
       ...set.songs.map((s, i) => {
         const note = set.songNotes?.[s.id];
-        return `${i + 1}. ${s.title} — ${s.artist}${s.bpmRange ? ` (${s.bpmRange.split("-")[0]} BPM)` : ""}\n   ▶ https://youtu.be/${s.youtubeVideoId}${note ? `\n   📝 ${note}` : ""}`;
+        return `${i + 1}. ${s.title} — ${s.artist}${s.bpmRange ? ` (${s.bpmRange.split("-")[0]} BPM)` : ""}\n   ▶ ${youTubeUrlForSong(s)}${note ? `\n   📝 ${note}` : ""}`;
       }),
       "",
       "Made with Mosaic Beats 🎶",
@@ -370,10 +374,47 @@ export default function SetDetailScreen() {
     }
   };
 
+  const handleCreateSpotifyPlaylist = async () => {
+    if (!set) return;
+    if (!isAuthenticated) {
+      Alert.alert("Sign in first", "Sign in under Settings → Account before creating a Spotify playlist.");
+      return;
+    }
+    if (set.songs.length === 0) {
+      Alert.alert("No songs yet", "Add songs to this set before exporting it to Spotify.");
+      return;
+    }
+    try {
+      setCreatingSpotifyPlaylist(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      const status = await fetchSpotifyStatus(getToken);
+      if (!status.connected) await connectSpotifyAccount(getToken);
+      const result = await createSpotifyPlaylist({
+        name: preferences.coupleNames ? `${preferences.coupleNames} — ${set.name}` : set.name,
+        description: `Moment: ${moment?.label ?? set.moment}. Created with Mosaic Beats`,
+        tracks: set.songs.map((song) => ({ title: song.title, artist: song.artist })),
+      }, getToken);
+      setShowShareOptions(false);
+      const missing = result.unmatched.length;
+      const missingCopy = missing > 0
+        ? `\n\n${missing} song${missing === 1 ? " wasn't" : "s weren't"} found on Spotify: ${result.unmatched.slice(0, 3).map((t) => t.title).join(", ")}${missing > 3 ? "…" : ""}`
+        : "";
+      Alert.alert("Spotify playlist created", `${result.addedCount} song${result.addedCount === 1 ? "" : "s"} added to a private playlist.${missingCopy}`, [
+        { text: "Open in Spotify", onPress: () => Linking.openURL(result.playlistUrl) },
+        { text: "Done", style: "cancel" },
+      ]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not create Spotify playlist";
+      if (message !== "Spotify connect was cancelled") Alert.alert("Could not create Spotify playlist", message);
+    } finally {
+      setCreatingSpotifyPlaylist(false);
+    }
+  };
+
   const handleCreateYouTubePlaylist = async () => {
     if (!set) return;
     if (!isAuthenticated) {
-      Alert.alert("Sign in with Google first", "Connect your Google account in Settings before creating a YouTube playlist.");
+      Alert.alert("Sign in first", "Sign in under Settings → Account before creating a YouTube playlist.");
       return;
     }
     try {
@@ -385,7 +426,7 @@ export default function SetDetailScreen() {
         title: preferences.coupleNames ? `${preferences.coupleNames} — ${set.name}` : set.name,
         description: [`Moment: ${moment?.label ?? set.moment}`, "Created with Mosaic Beats"].join("\n"),
         privacyStatus: "unlisted",
-        videoIds: set.songs.map((song) => getYouTubeVideoId(song)),
+        videoIds: set.songs.map((song) => getYouTubeVideoId(song)).filter(Boolean),
       }, getToken);
       setShowShareOptions(false);
       const failedCount = result.failedVideoIds.length;
@@ -428,19 +469,19 @@ export default function SetDetailScreen() {
     }
   };
 
-  const handleOpenYouTube = (videoId: string) => {
+  const handleOpenYouTube = (song: Song) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Linking.openURL(`https://www.youtube.com/watch?v=${videoId}`);
+    Linking.openURL(youTubeUrlForSong(song));
   };
 
   const handlePreviewPlayback = async (song: Song) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if ((preferences.playbackMode ?? "preview_only") === "youtube") { handleOpenYouTube(getYouTubeVideoId(song)); return; }
+    if ((preferences.playbackMode ?? "preview_only") === "youtube") { handleOpenYouTube(song); return; }
     const result = await toggleSongPlayback(song);
     if (!result.ok) {
       Alert.alert("Preview unavailable", result.reason, [
         { text: "Not now", style: "cancel" },
-        { text: "Open YouTube", onPress: () => handleOpenYouTube(getYouTubeVideoId(song)) },
+        { text: "Open YouTube", onPress: () => handleOpenYouTube(song) },
       ]);
     }
   };
@@ -456,7 +497,7 @@ export default function SetDetailScreen() {
       visible: true,
       song,
       originalIndex: idx,
-      thumbnailUri: `https://img.youtube.com/vi/${getYouTubeVideoId(song)}/mqdefault.jpg`,
+      thumbnailUri: songThumbnailUri(song),
     });
   };
 
@@ -603,7 +644,7 @@ export default function SetDetailScreen() {
               color="#FFFFFF"
             />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => handleOpenYouTube(getYouTubeVideoId(song))} style={styles.ytBtn} activeOpacity={0.8}>
+          <TouchableOpacity onPress={() => handleOpenYouTube(song)} style={styles.ytBtn} activeOpacity={0.8}>
             <Feather name="youtube" size={14} color={theme.accent} />
           </TouchableOpacity>
           <TouchableOpacity
@@ -875,6 +916,15 @@ export default function SetDetailScreen() {
               <View style={styles.shareOptionInfo}>
                 <Text style={styles.shareOptionTitle}>{creatingYouTubePlaylist ? "Creating YouTube Playlist..." : "Create YouTube Playlist"}</Text>
                 <Text style={styles.shareOptionSub}>Connect YouTube once, then build this set as an unlisted playlist</Text>
+              </View>
+            </Pressable>
+            <Pressable onPress={handleCreateSpotifyPlaylist} style={styles.shareOption} disabled={creatingSpotifyPlaylist}>
+              <View style={[styles.shareOptionIcon, { backgroundColor: "#1DB95420" }]}>
+                {creatingSpotifyPlaylist ? <ActivityIndicator size="small" color="#1DB954" /> : <Feather name="music" size={20} color="#1DB954" />}
+              </View>
+              <View style={styles.shareOptionInfo}>
+                <Text style={styles.shareOptionTitle}>{creatingSpotifyPlaylist ? "Creating Spotify Playlist..." : "Create Spotify Playlist"}</Text>
+                <Text style={styles.shareOptionSub}>Connect Spotify once, then save this set as a private playlist</Text>
               </View>
             </Pressable>
             <Pressable onPress={() => { setShowShareOptions(false); setTimeout(() => setShowStoryModal(true), 300); }} style={styles.shareOption}>

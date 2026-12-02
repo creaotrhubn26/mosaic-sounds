@@ -36,7 +36,7 @@ Scope **Functions** unless noted. Mark secrets as *Contains secret values*.
 | `YOUTUBE_REDIRECT_URI` | for YouTube | `https://<site>/api/youtube/callback`. |
 | `YOUTUBE_API_KEY` | for the daily job | YouTube Data API key used by the YouTube-ID fixer. |
 | `CRON_SECRET` | for the daily job | Any long random string, e.g. `openssl rand -hex 32`. |
-| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | for Spotify | Spotify developer app. `SPOTIFY_CALLBACK_HOST` is optional (`https://<site>`); without it the callback uses the request's host. |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | for Spotify | Spotify developer app. Used for song search in "Add song" (app token) and for saving sets as Spotify playlists (user connection). `SPOTIFY_REDIRECT_URI` is optional (default `https://<request host>/api/spotify/callback`). Apple Music search needs no key. |
 | `LEGAL_ORG_NUMBER`, `LEGAL_ADDRESS` | yes | Shown in the privacy policy and terms; missing values render as red placeholders. `LEGAL_ENTITY_NAME` defaults to `Creatorhub AS`, `LEGAL_CONTACT_EMAIL` to `support@mosaicbeats.app`. |
 | `ANTHROPIC_API_KEY` | for AI picks | Claude API key (console.anthropic.com) for `/api/ai/picks` (Claude Haiku 5.5). Without it the app shows its local picks. |
 | `CORS_ALLOWED_ORIGINS` | no | Comma-separated extra web origins allowed to call the API. Not needed for the site itself. |
@@ -48,7 +48,8 @@ Replace `<site>` with the Netlify URL (or custom domain):
 
 - **Clerk** → Webhooks: endpoint `https://<site>/api/clerk/webhook`, event `user.deleted`. Copy its signing secret into `CLERK_WEBHOOK_SIGNING_SECRET`.
 - **Google Cloud** → OAuth client → Authorized redirect URIs: `https://<site>/api/youtube/callback`.
-- **Spotify** → app settings → Redirect URIs: `https://<site>/api/spotify/callback`.
+- **Spotify** → developer dashboard → your app → Redirect URIs: `https://<site>/api/spotify/callback`. Spotify apps start in *development mode*, where only users you add under *User Management* can connect; request extended quota before launch so every user can save playlists. Search works for everyone either way.
+- **Clerk** → User & authentication → Social connections → **Apple**: enable it with *native* Sign in with Apple for bundle id `com.mosaicbeats.app` (Apple Team ID, Key ID and the Sign in with Apple private key from the Apple Developer account). EAS turns on the Sign in with Apple and NFC capabilities for the bundle id automatically on the next build.
 - **App Store Connect / Google Play Console** → privacy policy URL `https://<site>/api/privacy` (or `/privacy`, which redirects there).
 
 ## 3. Database
@@ -72,6 +73,8 @@ psql "$NEW_DATABASE_URL" -v ON_ERROR_STOP=1 -f mosaic_beats.sql
 Then point `DATABASE_URL` on Netlify at the new database and redeploy. Copy `SESSION_SECRET` and `TOKEN_ENCRYPTION_KEY` from the old environment as well (see the table). Delete `mosaic_beats.sql` afterwards — it contains personal data.
 
 Schema changes are not applied on deploy: run `pnpm --filter db push` against the production database when `lib/db/src/schema` changes.
+
+**Run it now for this release.** It creates `spotify_connections`, `account_devices`, `guest_request_sessions`, `guest_requests` and `push_tokens` (guest requests and push notifications no longer work from memory). Earlier versions of `drizzle.config.ts` lacked `schemaFilter: ["mosaic_beats"]`, so `db push` silently did nothing; check the plan it prints before confirming, especially that it doesn't want to drop or rename existing tables.
 
 ## 4. Scheduled job
 

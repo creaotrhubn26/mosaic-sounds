@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as Linking from "expo-linking";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAlbumArt } from "@/lib/album-art";
+import { songThumbnailUri, youTubeUrlForSong } from "@/lib/song-overrides";
 import { usePlayback } from "@/context/PlaybackContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 
@@ -53,7 +54,7 @@ export function MiniPlayer() {
   const artworkUri =
     currentArtworkUrl ||
     albumArtUri ||
-    `https://img.youtube.com/vi/${currentSong.youtubeVideoId}/hqdefault.jpg`;
+    songThumbnailUri(currentSong, "hqdefault");
   const canToggle = status === "playing" || status === "paused";
 
   return (
@@ -68,7 +69,7 @@ export function MiniPlayer() {
     >
       <View style={styles.card}>
         <Image
-          source={{ uri: artworkUri }}
+          source={artworkUri ? { uri: artworkUri } : null}
           style={styles.artwork}
           contentFit="cover"
           cachePolicy="memory-disk"
@@ -108,7 +109,7 @@ export function MiniPlayer() {
         </View>
         <View style={styles.actions}>
           <Pressable
-            onPress={() => Linking.openURL(`https://www.youtube.com/watch?v=${currentSong.youtubeVideoId}`)}
+            onPress={() => Linking.openURL(youTubeUrlForSong(currentSong))}
             style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}
           >
             <Feather name="youtube" size={16} color={theme.accent} />

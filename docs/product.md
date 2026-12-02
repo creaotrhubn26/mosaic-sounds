@@ -84,7 +84,9 @@ Each has full moment arrays and is translated in all 6 UI languages.
 ### Other
 - Favourites (liked songs) with sort by Recent / Energy / Dhol
 - Avoid list, Song request log
-- Custom song entry (`/song/add`) with **Spotify / Apple Music import shell** (UI placeholder, alerts "coming soon")
+- Custom song entry (`/song/add`) with **Spotify / Apple Music import**: catalogue search (`/api/music/search`) fills title, artist, artwork and 30 s preview
+- **Save a set as a Spotify playlist** (Share sheet; connect Spotify once in Settings → Account) next to YouTube playlist export
+- Optional sign-in with **Apple (iOS) or Google**; the app works fully without an account
 - **MosaicSpinner** (`components/ui/MosaicSpinner.tsx`) — branded 3-dot pulsing spinner with ring
 - **EmptyState** (`components/ui/EmptyState.tsx`) — branded empty-state component with icon ring + optional CTA
 - Offline thumbnail caching (expo-image disk cache)

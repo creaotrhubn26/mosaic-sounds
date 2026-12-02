@@ -40,6 +40,7 @@ pnpm install                  # bootstrap
 pnpm --filter @workspace/api-spec codegen   # generated client/validators are not committed — run before typecheck/build
 pnpm typecheck                # lib/* (via tsc --build) + artifacts (--if-present)
 pnpm build                    # typecheck, then recursive build of every artifact
+pnpm test                     # Vitest in api-server and mobile (see Tests below)
 pnpm run build:netlify        # what Netlify runs: codegen, typecheck, functions, web apps → netlify-dist/
 ```
 
@@ -80,23 +81,23 @@ This writes to `lib/api-client-react/src/generated/` (TanStack Query hooks, reac
 
 ### Tests
 
-There is no test runner configured anywhere in this repo. `typecheck` is the only automated quality gate.
+Vitest (catalog version) in `artifacts/api-server/test` and `artifacts/mobile/test`; run `pnpm test`. API tests that need Postgres are skipped unless `TEST_DATABASE_URL` points at a disposable database with the schema pushed (`DATABASE_URL=$TEST_DATABASE_URL pnpm --filter db push-force`). External APIs (Spotify, Apple, Claude) are mocked with `mockFetch` from `test/helpers.ts`. Mobile tests cover pure logic only; native modules are aliased to `test/native-stub.ts`.
 
 ## Architecture notes
 
 ### Three-layer API contract
 
-`openapi.yaml` (lib/api-spec) → orval → `@workspace/api-zod` + `@workspace/api-client-react` → consumed by mobile and web. The orval config (`lib/api-spec/orval.config.ts`) forces the API title to `"Api"` because exports assume `generated/api.ts`. The mobile and dj-dashboard apps both depend on `@workspace/api-client-react` and call the same hooks; the API server validates inbound payloads against the same OpenAPI spec via the zod schemas.
+`openapi.yaml` (lib/api-spec) → orval → `@workspace/api-zod` + `@workspace/api-client-react`. The orval config (`lib/api-spec/orval.config.ts`) forces the API title to `"Api"` because exports assume `generated/api.ts`. The spec documents the endpoints the server validates with the generated zod schemas (health, music search, Spotify, AI picks); older routes (auth, app state, YouTube, guest requests, push, legal) are defined only in `src/routes`. The apps call the API with hand-written `fetch` helpers (`artifacts/mobile/lib/*.ts`), not the generated hooks. Use named component schemas for request bodies — inline ones collide in the generated types.
 
 ### API server
 
-Express 5 mounted under `/api` (`src/app.ts`). Routes are registered in `src/routes/index.ts`: `health`, `ai-picks`, `auth`, `youtube`, `app-state`, `song-preview`, `guest-requests`, `privacy`, `push`, `spotify`. Logger is pino with HTTP middleware. Entry point (`src/index.ts`) loads env via `load-env.ts`, then dynamically imports `app` + `logger` to ensure env is hydrated first.
+Express 5 mounted under `/api` (`src/app.ts`). Routes are registered in `src/routes/index.ts`: `health`, `ai-picks`, `album-art`, `auth`, `youtube`, `app-state`, `song-preview`, `guest-requests`, `privacy`, `push`, `song-overrides`, `spotify` (which also serves `/music/search`). Logger is pino with HTTP middleware. Entry point (`src/index.ts`) loads env via `load-env.ts`, then dynamically imports `app` + `logger` to ensure env is hydrated first.
 
 Auth uses **Clerk** (`@clerk/express`). `src/lib/auth.ts` verifies the Clerk session JWT in the `Authorization: Bearer` header via `verifyToken(token, { secretKey })`, then loads the Clerk user via the Backend SDK. Required env: `CLERK_SECRET_KEY`. There is no local users/sessions table — Clerk is the source of truth for identity. A parallel anonymous-user track is keyed by `clientId` (cookie/header from the mobile app). `POST /api/auth/sync` calls `mergeClientStateIntoAccount` to attach anon profile state to a Clerk user on first sign-in. `POST /api/clerk/webhook` (mounted before global JSON parser in `app.ts` because Svix needs raw body) verifies the Svix signature with `CLERK_WEBHOOK_SIGNING_SECRET` and handles `user.deleted` cleanup.
 
 ### Database schema
 
-One Postgres schema, `mosaic_beats`, defined entirely in `lib/db/src/schema/mosaic-beats.ts`. Three tables: `client_profiles` (anon, keyed by clientId), `account_profiles` (keyed by Clerk user ID, no FK), `youtube_connections` (keyed by Clerk user ID, no FK). Both profile tables store the entire app state as a `jsonb` blob with a `state_version` integer — schema migrations of the profile blob happen in app code, not SQL. `lib/db/sql/` holds reference SQL dumps; they are not authoritative.
+One Postgres schema, `mosaic_beats`, defined entirely in `lib/db/src/schema/mosaic-beats.ts` (`drizzle.config.ts` sets `schemaFilter: ["mosaic_beats"]` — without it drizzle-kit ignores the schema). Main tables: `client_profiles` (anon, keyed by clientId), `account_profiles` and `youtube_connections` / `spotify_connections` (keyed by Clerk user ID, no FK; refresh tokens encrypted via `src/lib/secure-tokens.ts`), `account_devices` (which client ids an account used, so account deletion removes every device copy), `guest_request_sessions` / `guest_requests` (owner-secret protected), `push_tokens`, plus caches (`album_art_cache`, `song_preview_cache`, `song_youtube_overrides`). Both profile tables store the entire app state as a `jsonb` blob with a `state_version` integer — schema migrations of the profile blob happen in app code, not SQL. `lib/db/sql/` holds reference SQL dumps; they are not authoritative.
 
 ### Mobile app — Expo Router v6
 
@@ -104,7 +105,7 @@ Entry: `app/_layout.tsx`. Provider order from the outside in: `ClerkProvider` (t
 
 `context/AppContext.tsx` is the master state hub: preferences, sets, likes, played, custom songs, custom moments, folders, avoid list, request log, AI suggestion cache. It hydrates from AsyncStorage on mount, migrates legacy keys (`LEGACY_STORAGE_KEYS` in `lib/profile-state.ts`) into the single profile-state blob, and syncs to the API server. Clerk hooks (`useAuth`, `useUser`, `useOAuth({ strategy: "oauth_google" })`) are mirrored through a `clerkRef` so derived callbacks (`getToken`, `persistNow`) keep stable identities — without this, bootstrap fires on every render. **When changing AsyncStorage shape, update the migration in `profile-state.ts` (`APP_STATE_VERSION`, `normalizeProfileState`) — do not silently change the schema; older installs in the wild rely on this.**
 
-Sign-in: `signInWithGoogle()` calls Clerk's `startOAuthFlow()` → `setActive({ session })` → `POST /api/auth/sync` (merges anon clientId state into authenticated account state). Sign-out: `clerkSignOut()` then re-fetches anon state. YouTube linking (`app/auth/youtube.tsx`) is a separate third-party-API OAuth flow, NOT user authentication — still uses the API server's `/youtube/start` → `/youtube/callback` flow.
+Sign-in is optional (the app works fully anonymously). `signInWithApple()` (iOS, native button via Clerk's `useSignInWithApple` + `expo-apple-authentication`) and `signInWithGoogle()` (Clerk OAuth) share `runSignIn`: `setActive({ session })` → `POST /api/auth/sync` (merges anon clientId state into authenticated account state). UI: `components/SignInOptions.tsx`. Sign-out: `clerkSignOut()` then re-fetches anon state. YouTube linking (`app/auth/youtube.tsx`) is a separate third-party-API OAuth flow, NOT user authentication — still uses the API server's `/youtube/start` → `/youtube/callback` flow.
 
 ### Data files
 
@@ -127,5 +128,7 @@ Everything web-facing is one Netlify site in CreatorHub's team (`netlify.toml` a
 - New shared dep: add to `pnpm-workspace.yaml` `catalog:` and reference `catalog:` from artifact `package.json` unless there's a reason to pin per-artifact.
 - New AsyncStorage data: extend `AppProfileState` in `lib/profile-state.ts`, bump `APP_STATE_VERSION` if migration is needed, update `normalizeProfileState`.
 - Authenticated calls from mobile: take a `getToken: GetToken` parameter (from `useApp().getToken` → wraps Clerk's `useAuth().getToken`). Don't read tokens from AsyncStorage — Clerk owns session lifetime.
-- API runs as a Netlify function: add routes to the Express app as usual; they are served under `/api/*` by `artifacts/api-server/netlify/functions/api.mts`. In-memory state (guest requests, Spotify/push tokens) does not survive between function instances.
+- API runs as a Netlify function: add routes to the Express app as usual; they are served under `/api/*` by `artifacts/api-server/netlify/functions/api.mts`. Never keep state in memory (instances don't share it) — store it in Postgres.
+- Screens with inline English text (Settings, paywall, AI picks sheet, sign-in, music import) translate via `tr("English text", { vars })` from `constants/ui-strings.ts`; add new keys to all five dictionaries in `constants/ui-strings.data.ts`. Onboarding/consent/events use the typed `constants/i18n.ts`.
+- Audio previews use `expo-audio` (`context/PlaybackContext.tsx`); `expo-av` is removed. Songs may have an empty `youtubeVideoId` (imports): use `youTubeUrlForSong` / `songThumbnailUri` from `lib/song-overrides.ts`, never build YouTube URLs by hand.
 - Brand colors are tokenized (`#0F0708` bg, `#C8102E` crimson, `#D4A017` gold, `#FAF0E6` warm-white text). Use the existing tokens rather than introducing new hex values.

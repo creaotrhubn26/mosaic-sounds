@@ -20,7 +20,7 @@ import Animated2, {
 } from "react-native-reanimated";
 import { Song, getSongMeta, formatDuration } from "@/constants/data";
 import { useAlbumArt } from "@/lib/album-art";
-import { getYouTubeVideoId } from "@/lib/song-overrides";
+import { songThumbnailUri, youTubeUrlForSong } from "@/lib/song-overrides";
 import { useApp } from "@/context/AppContext";
 import { usePlayback } from "@/context/PlaybackContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
@@ -182,7 +182,7 @@ export function SongCard({
 
   const openYouTube = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Linking.openURL(`https://www.youtube.com/watch?v=${getYouTubeVideoId(song)}`);
+    Linking.openURL(youTubeUrlForSong(song));
   };
 
   const handlePreviewPress = async () => {
@@ -228,7 +228,7 @@ export function SongCard({
   // Grid view renders these at ~80px square; 300×300 is more than enough and saves
   // ~75% of the image bytes vs the cached 600×600 source.
   const smallAlbumArt = albumArtUri ? albumArtUri.replace(/\/600x600bb\./, "/300x300bb.") : null;
-  const thumbnailUri = smallAlbumArt ?? `https://img.youtube.com/vi/${getYouTubeVideoId(song)}/mqdefault.jpg`;
+  const thumbnailUri = smallAlbumArt ?? songThumbnailUri(song) ?? undefined;
   const shouldLoadThumbnail = loadThumbnail && !thumbError;
   const thumbFallbackBg =
     song.energyScore >= 72 ? "#3D0A12" :

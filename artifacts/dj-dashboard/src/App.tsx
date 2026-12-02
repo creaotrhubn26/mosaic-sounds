@@ -938,81 +938,54 @@ function DJConsole({ payload }: { payload: DJPayload }) {
                 <button onClick={() => setShowStreaming(false)} style={{ background: "none", border: "none", color: "#6B5F5A", cursor: "pointer" }}><X size={18} /></button>
               </div>
 
-              {/* Spotify */}
-              <div style={{
-                background: "#0F0708", border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: 14, padding: "16px 18px", marginBottom: 12,
-                display: "flex", alignItems: "center", gap: 14,
-              }}>
-                <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(30,215,96,0.15)", border: "1px solid rgba(30,215,96,0.3)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <span style={{ fontSize: 20 }}>🎵</span>
+              {/* Open the current song in a streaming service, or download the set for DJ software. */}
+              {([
+                {
+                  key: "spotify", icon: "🎵", name: "Spotify", color: "#1ED760", bg: "rgba(30,215,96,0.15)", border: "rgba(30,215,96,0.3)",
+                  sub: current ? `Open “${current.title}” in Spotify` : "Open the current song in Spotify",
+                  action: "Open",
+                  onClick: () => current && window.open(`https://open.spotify.com/search/${encodeURIComponent(`${current.title} ${current.artist}`)}`, "_blank", "noopener"),
+                },
+                {
+                  key: "apple", icon: "🍎", name: "Apple Music", color: "#FC3C44", bg: "rgba(252,60,68,0.15)", border: "rgba(252,60,68,0.3)",
+                  sub: current ? `Open “${current.title}” in Apple Music` : "Open the current song in Apple Music",
+                  action: "Open",
+                  onClick: () => current && window.open(`https://music.apple.com/search?term=${encodeURIComponent(`${current.title} ${current.artist}`)}`, "_blank", "noopener"),
+                },
+                {
+                  key: "rekordbox", icon: "🎛️", name: "Rekordbox XML", color: "#C8102E", bg: "rgba(200,16,46,0.15)", border: "rgba(200,16,46,0.3)",
+                  sub: "Export your set for Pioneer/Serato",
+                  action: "Download XML",
+                  onClick: () => { downloadRekordbox(set); setShowStreaming(false); },
+                },
+              ]).map((service) => (
+                <div key={service.key} style={{
+                  background: "#0F0708", border: "1px solid rgba(255,255,255,0.08)",
+                  borderRadius: 14, padding: "16px 18px", marginBottom: 12,
+                  display: "flex", alignItems: "center", gap: 14,
+                }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 12, background: service.bg, border: `1px solid ${service.border}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <span style={{ fontSize: 20 }}>{service.icon}</span>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ margin: 0, fontSize: 14, color: "#FAF0E6", fontWeight: 700 }}>{service.name}</p>
+                    <p style={{ margin: 0, fontSize: 12, color: "#B8A89E", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{service.sub}</p>
+                  </div>
+                  <button
+                    style={{
+                      background: service.bg, border: `1px solid ${service.border}`,
+                      borderRadius: 8, padding: "6px 14px", color: service.color, fontSize: 12,
+                      fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap",
+                    }}
+                    onClick={service.onClick}
+                  >
+                    {service.action}
+                  </button>
                 </div>
-                <div style={{ flex: 1 }}>
-                  <p style={{ margin: 0, fontSize: 14, color: "#FAF0E6", fontWeight: 700 }}>Spotify</p>
-                  <p style={{ margin: 0, fontSize: 12, color: "#6B5F5A", marginTop: 2 }}>Connect to sync with Spotify playlists</p>
-                </div>
-                <button style={{
-                  background: "rgba(30,215,96,0.15)", border: "1px solid rgba(30,215,96,0.3)",
-                  borderRadius: 8, padding: "6px 14px", color: "#1ED760", fontSize: 12,
-                  fontWeight: 700, cursor: "pointer",
-                }}
-                  onClick={() => { window.open("https://accounts.spotify.com/authorize", "_blank"); }}
-                >
-                  Connect
-                </button>
-              </div>
+              ))}
 
-              {/* Apple Music */}
-              <div style={{
-                background: "#0F0708", border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: 14, padding: "16px 18px", marginBottom: 12,
-                display: "flex", alignItems: "center", gap: 14,
-              }}>
-                <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(252,60,68,0.15)", border: "1px solid rgba(252,60,68,0.3)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <span style={{ fontSize: 20 }}>🍎</span>
-                </div>
-                <div style={{ flex: 1 }}>
-                  <p style={{ margin: 0, fontSize: 14, color: "#FAF0E6", fontWeight: 700 }}>Apple Music</p>
-                  <p style={{ margin: 0, fontSize: 12, color: "#6B5F5A", marginTop: 2 }}>Connect to sync with Apple Music library</p>
-                </div>
-                <button style={{
-                  background: "rgba(252,60,68,0.15)", border: "1px solid rgba(252,60,68,0.3)",
-                  borderRadius: 8, padding: "6px 14px", color: "#FC3C44", fontSize: 12,
-                  fontWeight: 700, cursor: "pointer",
-                }}
-                  onClick={() => alert("Apple Music integration requires native SDK. Connect via the Mosaic Beats app.")}
-                >
-                  Connect
-                </button>
-              </div>
-
-              {/* Rekordbox */}
-              <div style={{
-                background: "#0F0708", border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: 14, padding: "16px 18px",
-                display: "flex", alignItems: "center", gap: 14,
-              }}>
-                <div style={{ width: 40, height: 40, borderRadius: 12, background: "rgba(200,16,46,0.15)", border: "1px solid rgba(200,16,46,0.3)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <span style={{ fontSize: 20 }}>🎛️</span>
-                </div>
-                <div style={{ flex: 1 }}>
-                  <p style={{ margin: 0, fontSize: 14, color: "#FAF0E6", fontWeight: 700 }}>Rekordbox XML</p>
-                  <p style={{ margin: 0, fontSize: 12, color: "#6B5F5A", marginTop: 2 }}>Export your set for Pioneer/Serato</p>
-                </div>
-                <button
-                  style={{
-                    background: "rgba(200,16,46,0.15)", border: "1px solid rgba(200,16,46,0.3)",
-                    borderRadius: 8, padding: "6px 14px", color: "#C8102E", fontSize: 12,
-                    fontWeight: 700, cursor: "pointer",
-                  }}
-                  onClick={() => { setShowStreaming(false); }}
-                >
-                  Download XML
-                </button>
-              </div>
-
-              <p style={{ margin: "16px 0 0", fontSize: 11, color: "#3D2E30", textAlign: "center" }}>
-                Streaming connections sync your Mosaic Beats sets to your DJ platform of choice.
+              <p style={{ margin: "16px 0 0", fontSize: 11, color: "#B8A89E", textAlign: "center", lineHeight: 1.5 }}>
+                To save the whole set as a Spotify playlist, open it in the Mosaic Beats app and choose Share → Create Spotify Playlist.
               </p>
             </div>
           </div>
@@ -1236,7 +1209,9 @@ function DJConsole({ payload }: { payload: DJPayload }) {
             </button>
 
             <a
-              href={`https://www.youtube.com/watch?v=${current.youtubeVideoId}`}
+              href={current.youtubeVideoId
+                ? `https://www.youtube.com/watch?v=${current.youtubeVideoId}`
+                : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${current.title} ${current.artist}`)}`}
               target="_blank"
               rel="noopener noreferrer"
               style={{
@@ -1427,6 +1402,23 @@ function getSessionId(): string {
   return id;
 }
 
+// Secret that proves this browser hosts the guest-request session: required by the API to read
+// the request list, delete requests and open/close the session. Never put it in the guest URL.
+function getOwnerSecret(): string {
+  let secret = localStorage.getItem("mb_session_owner_secret");
+  if (!secret) {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    secret = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem("mb_session_owner_secret", secret);
+  }
+  return secret;
+}
+
+function ownerHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return { "X-Owner-Secret": getOwnerSecret(), ...extra };
+}
+
 function apiBase() {
   return `${window.location.origin}/api`;
 }
@@ -1446,10 +1438,10 @@ function useGuestRequests(sessionId: string) {
   useEffect(() => {
     const poll = async () => {
       try {
-        const res = await fetch(`${apiBase()}/guest-requests/${sessionId}`);
+        const res = await fetch(`${apiBase()}/guest-requests/${sessionId}`, { headers: ownerHeaders() });
         if (res.ok) {
           const data = await res.json();
-          setRequests(data.requests ?? data);
+          setRequests(data.requests ?? []);
           if (typeof data.open === "boolean") setOpen(data.open);
         }
       } catch { /* network error — keep showing last list */ }
@@ -1461,7 +1453,7 @@ function useGuestRequests(sessionId: string) {
 
   const dismiss = async (id: string) => {
     setRequests((r) => r.filter((x) => x.id !== id));
-    await fetch(`${apiBase()}/guest-requests/${sessionId}/${id}`, { method: "DELETE" }).catch(() => {});
+    await fetch(`${apiBase()}/guest-requests/${sessionId}/${id}`, { method: "DELETE", headers: ownerHeaders() }).catch(() => {});
   };
 
   const toggleOpen = async () => {
@@ -1469,7 +1461,7 @@ function useGuestRequests(sessionId: string) {
     setOpen(next);
     await fetch(`${apiBase()}/guest-requests/${sessionId}/open`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: ownerHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ open: next }),
     }).catch(() => {});
   };

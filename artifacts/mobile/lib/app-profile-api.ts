@@ -305,6 +305,79 @@ export async function connectYouTubeAccount(
   return parseYouTubeConnectionStatusFromCallbackUrl(result.url);
 }
 
+// ─── Spotify (signed-in account; server stores the token) ────────────────────
+
+export type SpotifyConnectionStatus = { connected: boolean; displayName: string | null };
+
+function getSpotifyAuthReturnUrl(): string {
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    return `${trimTrailingSlash(window.location.origin)}/auth/spotify`;
+  }
+  return Linking.createURL("/auth/spotify");
+}
+
+export async function fetchSpotifyStatus(getToken: GetToken): Promise<SpotifyConnectionStatus> {
+  const response = await authenticatedFetch("/api/spotify/status", { method: "GET" }, { getToken });
+  if (response.status === 401) throw new Error("Sign in first");
+  if (!response.ok) throw new Error(await readErrorMessage(response, `Spotify status failed with ${response.status}`));
+  const raw = (await response.json()) as Record<string, unknown>;
+  return { connected: raw.connected === true, displayName: typeof raw.displayName === "string" ? raw.displayName : null };
+}
+
+export async function connectSpotifyAccount(getToken: GetToken): Promise<SpotifyConnectionStatus> {
+  const redirectUri = getSpotifyAuthReturnUrl();
+  const response = await authenticatedFetch(
+    "/api/spotify/connect",
+    { method: "POST", body: JSON.stringify({ redirectUri }) },
+    { getToken },
+  );
+  if (response.status === 401) throw new Error("Sign in first");
+  if (!response.ok) throw new Error(await readErrorMessage(response, `Spotify connect failed with ${response.status}`));
+  const { startUrl } = (await response.json()) as { startUrl?: string };
+  if (!startUrl) throw new Error("Spotify connect URL is missing");
+
+  const result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUri);
+  if (result.type !== "success" || !result.url) {
+    throw new Error(result.type === "cancel" || result.type === "dismiss" ? "Spotify connect was cancelled" : "Spotify connect failed");
+  }
+  const callback = new URL(result.url);
+  const error = callback.searchParams.get("error");
+  if (error) throw new Error(error);
+  return { connected: callback.searchParams.get("spotify_connected") === "1", displayName: callback.searchParams.get("name") || null };
+}
+
+export async function disconnectSpotifyAccount(getToken: GetToken): Promise<void> {
+  const response = await authenticatedFetch("/api/spotify/connection", { method: "DELETE" }, { getToken });
+  if (!response.ok && response.status !== 401) {
+    throw new Error(await readErrorMessage(response, `Spotify disconnect failed with ${response.status}`));
+  }
+}
+
+export type CreateSpotifyPlaylistResult = {
+  playlistUrl: string;
+  addedCount: number;
+  unmatched: Array<{ title: string; artist: string }>;
+};
+
+export async function createSpotifyPlaylist(
+  input: { name: string; description?: string; tracks: Array<{ title: string; artist: string }> },
+  getToken: GetToken,
+): Promise<CreateSpotifyPlaylistResult> {
+  const response = await authenticatedFetch(
+    "/api/spotify/playlists",
+    { method: "POST", body: JSON.stringify({ ...input, tracks: input.tracks.slice(0, 100) }) },
+    { getToken },
+  );
+  if (response.status === 401) throw new Error("Sign in first");
+  if (!response.ok) throw new Error(await readErrorMessage(response, `Spotify playlist creation failed with ${response.status}`));
+  const raw = (await response.json()) as Partial<CreateSpotifyPlaylistResult>;
+  return {
+    playlistUrl: typeof raw.playlistUrl === "string" ? raw.playlistUrl : "",
+    addedCount: typeof raw.addedCount === "number" ? raw.addedCount : 0,
+    unmatched: Array.isArray(raw.unmatched) ? raw.unmatched : [],
+  };
+}
+
 export async function createYouTubePlaylist(
   input: CreateYouTubePlaylistInput,
   getToken: GetToken,

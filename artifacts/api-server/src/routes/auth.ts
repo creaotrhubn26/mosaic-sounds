@@ -4,10 +4,8 @@ import {
   deleteClerkUser,
   getAccountFromAuthorizationHeader,
 } from "../lib/auth";
-import { deleteAccountData } from "../lib/account-deletion";
+import { deleteAccountData, recordAccountDevice } from "../lib/account-deletion";
 import { revokeYouTubeAccess } from "../lib/youtube";
-import { forgetPushToken } from "./push";
-import { forgetStreamingTokens } from "./spotify";
 import {
   InvalidRequestError,
   mergeClientStateIntoAccount,
@@ -46,6 +44,7 @@ router.post("/auth/sync", async (req, res) => {
     }
 
     const clientId = resolveClientId(req.header("x-client-id") ?? undefined);
+    await recordAccountDevice(account.accountId, clientId).catch(() => undefined);
     const client = await pool.connect();
 
     try {
@@ -104,10 +103,6 @@ router.delete("/auth/account", async (req, res) => {
     }
 
     await deleteAccountData(account.accountId, clientId ? [clientId] : []);
-    if (clientId) {
-      forgetStreamingTokens(clientId);
-      forgetPushToken(clientId);
-    }
     await deleteClerkUser(account.accountId);
 
     req.log.info({ accountId: account.accountId }, "Account deleted on user request");

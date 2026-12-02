@@ -30,6 +30,7 @@ import {
   type CultureSongPicks,
 } from "@/lib/ai-picks";
 import { hasCulturalConsent } from "@/lib/cultural-consent";
+import { makeTr } from "@/constants/ui-strings";
 import type { AIPicks } from "@/lib/profile-state";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { FeatureSpotlight } from "@/components/ui/FeatureSpotlight";
@@ -206,7 +207,7 @@ function MomentDetailPane({
   );
 }
 
-type AISuggestion = { score: number; tag: "Essential" | "Recommended" | "Optional" | "Skip"; reason: string };
+type AISuggestion = { score: number; tag: "Essential" | "Recommended" | "Optional" | "Skip"; reason: string; culture?: string };
 
 const MOMENT_CULTURE_MATRIX: Record<string, Partial<Record<string, number>>> = {
   baraat:         { punjabi: 10, sikh: 10, north_indian: 9, hindi: 8, south_asian: 7, pakistani: 8, muslim: 7, indian: 9 },
@@ -265,8 +266,9 @@ function computeAISuggestions(cultures: string[], moments: WeddingMoment[] = WED
     if (score === 0) score = (matrix["universal"] as number | undefined) ?? 3;
     const tag: AISuggestion["tag"] = score >= 9 ? "Essential" : score >= 7 ? "Recommended" : score >= 4 ? "Optional" : "Skip";
     const cultureDisplay = matchedCulture ? matchedCulture.replace(/_/g, " ") : "multicultural";
-    const reason = tag === "Essential" ? `Central to ${cultureDisplay} weddings` : tag === "Recommended" ? `Popular for ${cultureDisplay} celebrations` : tag === "Optional" ? "Sometimes included in mixed weddings" : "Typically not part of your traditions";
-    result[moment.id] = { score, tag, reason };
+    // Template + culture; translated where it is shown (tr(reason, { culture })).
+    const reason = tag === "Essential" ? "Central to {culture} weddings" : tag === "Recommended" ? "Popular for {culture} celebrations" : tag === "Optional" ? "Sometimes included in mixed weddings" : "Typically not part of your traditions";
+    result[moment.id] = { score, tag, reason, culture: cultureDisplay };
   }
   return result;
 }
@@ -280,6 +282,7 @@ export default function MomentsScreen() {
   );
   const insets = useSafeAreaInsets();
   const { sets, preferences, isLoaded, customMoments, aiSuggestionsMeta, setAISuggestionsMeta } = useApp();
+  const tr = makeTr(preferences.appLanguage);
   const [collapseUnplanned, setCollapseUnplanned] = useState(preferences.collapseUnplanned ?? false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [selectedMomentId, setSelectedMomentId] = useState<string>("");
@@ -626,11 +629,11 @@ export default function MomentsScreen() {
           <View style={[styles.aiModalSheet, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.aiModalHandle} />
             <View style={styles.aiModalHeader}>
-              <Text style={styles.aiModalTitle}>AI Moment Picks</Text>
+              <Text style={styles.aiModalTitle}>{tr("AI Moment Picks")}</Text>
               <Text style={styles.aiModalSub}>
                 {(preferences.cultures ?? []).length > 0
-                  ? `Based on your cultures: ${(preferences.cultures ?? []).map(cultureLabel).join(", ")}`
-                  : "Add your cultures in Settings for personalised picks"}
+                  ? tr("Based on your cultures: {cultures}", { cultures: (preferences.cultures ?? []).map(cultureLabel).join(", ") })
+                  : tr("Add your cultures in Settings for personalised picks")}
               </Text>
               {aiSource !== "local" && (
                 <View style={styles.aiSourceRow}>
@@ -640,7 +643,7 @@ export default function MomentsScreen() {
                     <Feather name="zap" size={12} color={theme.gold} />
                   )}
                   <Text style={styles.aiSourceText}>
-                    {aiSource === "loading" ? "Refining with Claude AI…" : "Ranked by Claude AI"}
+                    {aiSource === "loading" ? tr("Refining with Claude AI…") : tr("Ranked by Claude AI")}
                   </Text>
                 </View>
               )}
@@ -671,10 +674,10 @@ export default function MomentsScreen() {
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                           <Text style={styles.aiMomentLabel} numberOfLines={1}>{moment.label}</Text>
                           <View style={[styles.aiTag, { backgroundColor: `${tc}18`, borderColor: `${tc}35` }]}>
-                            <Text style={[styles.aiTagText, { color: tc }]}>{s.tag}</Text>
+                            <Text style={[styles.aiTagText, { color: tc }]}>{tr(s.tag)}</Text>
                           </View>
                         </View>
-                        <Text style={styles.aiMomentReason} numberOfLines={2}>{s.reason}</Text>
+                        <Text style={styles.aiMomentReason} numberOfLines={2}>{s.culture ? tr(s.reason, { culture: s.culture }) : s.reason}</Text>
                       </View>
                       <Feather name="chevron-right" size={14} color={theme.muted} />
                     </Pressable>
@@ -682,7 +685,7 @@ export default function MomentsScreen() {
                 })}
               {cultureSongPicks.some((g) => g.picks.length > 0) && (
                 <View style={styles.aiSongsSection}>
-                  <Text style={styles.aiSectionTitle}>Song picks by culture</Text>
+                  <Text style={styles.aiSectionTitle}>{tr("Song picks by culture")}</Text>
                   {cultureSongPicks.filter((g) => g.picks.length > 0).map((group) => (
                     <View key={group.cultureId} style={styles.aiCultureGroup}>
                       <Text style={styles.aiCultureLabel}>{group.cultureLabel}</Text>
@@ -705,7 +708,7 @@ export default function MomentsScreen() {
                             <View style={{ flex: 1 }}>
                               <Text style={styles.aiMomentLabel} numberOfLines={1}>{pick.song.title}</Text>
                               <Text style={styles.aiMomentReason} numberOfLines={2}>
-                                {pick.song.artist}{pick.reason ? ` · ${pick.reason}` : ""}
+                                {pick.song.artist}{pick.reason ? ` · ${pick.reason.startsWith("Top {culture}") ? tr(pick.reason, { culture: group.cultureLabel }) : pick.reason}` : ""}
                               </Text>
                             </View>
                             {targetMoment ? <Feather name="chevron-right" size={14} color={theme.muted} /> : null}
@@ -718,7 +721,7 @@ export default function MomentsScreen() {
               )}
             </ScrollView>
             <Pressable onPress={() => setShowAIModal(false)} style={styles.aiModalClose}>
-              <Text style={styles.aiModalCloseText}>Done</Text>
+              <Text style={styles.aiModalCloseText}>{tr("Done")}</Text>
             </Pressable>
           </View>
         </View>

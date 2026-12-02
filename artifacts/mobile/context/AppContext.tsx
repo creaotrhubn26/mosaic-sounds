@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useAuth, useOAuth, useUser } from "@clerk/clerk-expo";
+import { useAuth, useOAuth, useSignInWithApple, useUser } from "@clerk/clerk-expo";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Platform } from "react-native";
 import { SONG_DATABASE, getRecommendations } from "@/constants/data";
 import type { Song } from "@/constants/data";
 import { buildConsentRecord, withoutCulturalData } from "@/lib/cultural-consent";
@@ -63,6 +64,9 @@ type AppContextType = {
   isAuthenticated: boolean;
   isAuthBusy: boolean;
   signInWithGoogle: () => Promise<void>;
+  // Native "Sign in with Apple" (iOS only — required by App Store guideline 4.8 when Google is offered).
+  signInWithApple: () => Promise<void>;
+  isAppleSignInAvailable: boolean;
   logoutAccount: () => Promise<void>;
   deleteAccount: () => Promise<void>;
   getToken: GetToken;
@@ -289,6 +293,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const { isLoaded: isClerkLoaded, userId: clerkUserId, getToken: clerkGetToken, signOut: clerkSignOut } = useAuth();
   const { user: clerkUser } = useUser();
   const { startOAuthFlow } = useOAuth({ strategy: "oauth_google" });
+  const { startAppleAuthenticationFlow } = useSignInWithApple();
 
   const accountId = clerkUserId ?? null;
   const accountEmail =
@@ -297,11 +302,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Clerk's hook return values can have new identities on every render, which would cascade
   // through useCallback chains and re-fire effects. Mirror them through refs so the callbacks
   // below stay stable across renders.
-  const clerkRef = useRef({ getToken: clerkGetToken, userId: clerkUserId, signOut: clerkSignOut, startOAuthFlow });
+  const clerkRef = useRef({ getToken: clerkGetToken, userId: clerkUserId, signOut: clerkSignOut, startOAuthFlow, startAppleAuthenticationFlow });
   clerkRef.current.getToken = clerkGetToken;
   clerkRef.current.userId = clerkUserId;
   clerkRef.current.signOut = clerkSignOut;
   clerkRef.current.startOAuthFlow = startOAuthFlow;
+  clerkRef.current.startAppleAuthenticationFlow = startAppleAuthenticationFlow;
 
   const getToken = useCallback<GetToken>(async () => {
     if (!clerkRef.current.userId) return null;
@@ -464,9 +470,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         clientIdRef.current = resolvedClientId;
         setClientId(resolvedClientId);
 
+        let remoteLoaded = false;
         try {
           const remote = await fetchRemoteProfileState(resolvedClientId, getToken);
           initialState = remote.state;
+          remoteLoaded = true;
         } catch (error) {
           console.error("[AppContext] Remote load failed, checking legacy state:", error);
         }
@@ -487,11 +495,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // crashed before the remote write completed), prefer the local draft. We trust the
         // local copy when (a) it's meaningful and (b) it has more sets / likes / etc. than
         // what came back from the server.
+        // Offline (server unreachable): the local draft is the only copy of the user's work, so
+        // always use it — otherwise preferences, consent and onboarding would be lost on restart.
         const draft = await loadStateDraft();
         if (
           draft &&
           isProfileStateMeaningful(draft.state) &&
-          (draft.state.sets.length > initialState.sets.length ||
+          (!remoteLoaded ||
+            draft.state.sets.length > initialState.sets.length ||
             draft.state.likedSongIds.length > initialState.likedSongIds.length ||
             draft.state.customSongs.length > initialState.customSongs.length)
         ) {
@@ -1039,39 +1050,66 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [applyProfileState, persistNow],
   );
 
-  const signInWithGoogle = useCallback(async () => {
-    const activeClientId = clientIdRef.current;
-    if (!activeClientId) {
-      throw new Error("App is still loading");
-    }
-
-    setIsAuthBusy(true);
-
-    try {
-      await flushPendingPersist();
-      await persistNow(appStateRef.current);
-
-      const result = await clerkRef.current.startOAuthFlow();
-      if (!isMounted.current) return;
-
-      const createdSessionId = result?.createdSessionId;
-      if (createdSessionId && result.setActive) {
-        await result.setActive({ session: createdSessionId });
+  // Shared sign-in flow: persist local work first, run the provider flow, activate the Clerk
+  // session, then merge this device's anonymous state into the account.
+  const runSignIn = useCallback(
+    async (startFlow: () => Promise<{ createdSessionId?: string | null; setActive?: (params: { session: string }) => Promise<void> } | undefined>) => {
+      const activeClientId = clientIdRef.current;
+      if (!activeClientId) {
+        throw new Error("App is still loading");
       }
+
+      setIsAuthBusy(true);
 
       try {
-        const synced = await syncProfileAfterSignIn(getToken, activeClientId);
+        await flushPendingPersist();
+        await persistNow(appStateRef.current);
+
+        const result = await startFlow();
         if (!isMounted.current) return;
-        applyProfileState(synced.state);
-      } catch (error) {
-        console.error("[AppContext] /auth/sync failed:", error);
+
+        const createdSessionId = result?.createdSessionId;
+        if (createdSessionId && result?.setActive) {
+          await result.setActive({ session: createdSessionId });
+        } else {
+          return; // cancelled or no session created
+        }
+
+        try {
+          const synced = await syncProfileAfterSignIn(getToken, activeClientId);
+          if (!isMounted.current) return;
+          applyProfileState(synced.state);
+        } catch (error) {
+          console.error("[AppContext] /auth/sync failed:", error);
+        }
+      } finally {
+        if (isMounted.current) {
+          setIsAuthBusy(false);
+        }
       }
-    } finally {
-      if (isMounted.current) {
-        setIsAuthBusy(false);
+    },
+    [applyProfileState, flushPendingPersist, getToken, persistNow],
+  );
+
+  const signInWithGoogle = useCallback(
+    () => runSignIn(async () => (await clerkRef.current.startOAuthFlow()) as Awaited<ReturnType<typeof startOAuthFlow>>),
+    [runSignIn],
+  );
+
+  const isAppleSignInAvailable = Platform.OS === "ios";
+
+  const signInWithApple = useCallback(async () => {
+    if (Platform.OS !== "ios") throw new Error("Sign in with Apple is only available on iPhone and iPad");
+    try {
+      await runSignIn(() => clerkRef.current.startAppleAuthenticationFlow());
+    } catch (error) {
+      // expo-apple-authentication reports a user cancel as ERR_REQUEST_CANCELED.
+      if ((error as { code?: string } | null)?.code === "ERR_REQUEST_CANCELED") {
+        throw new Error("Apple sign-in was cancelled");
       }
+      throw error;
     }
-  }, [applyProfileState, flushPendingPersist, getToken, persistNow]);
+  }, [runSignIn]);
 
   const logoutAccount = useCallback(async () => {
     const activeClientId = clientIdRef.current;
@@ -1168,6 +1206,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: Boolean(accountId),
         isAuthBusy,
         signInWithGoogle,
+        signInWithApple,
+        isAppleSignInAvailable,
         logoutAccount,
         deleteAccount,
         getToken,

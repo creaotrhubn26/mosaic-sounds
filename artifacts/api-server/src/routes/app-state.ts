@@ -11,6 +11,7 @@ import {
   AuthenticationError,
   getAccountFromAuthorizationHeader,
 } from "../lib/auth";
+import { recordAccountDevice } from "../lib/account-deletion";
 
 const router: IRouter = Router();
 
@@ -22,10 +23,13 @@ async function resolveProfileScope(req: Request) {
       throw new AuthenticationError("Invalid or expired session");
     }
 
+    const clientId = resolveClientId(req.header("x-client-id") ?? undefined);
+    // Best-effort: an unrecorded device only means account deletion can't find its copy.
+    await recordAccountDevice(account.accountId, clientId).catch(() => undefined);
     return {
       kind: "account" as const,
       account,
-      clientId: resolveClientId(req.header("x-client-id") ?? undefined),
+      clientId,
     };
   }
 

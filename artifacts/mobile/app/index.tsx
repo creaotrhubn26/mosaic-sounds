@@ -3,7 +3,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useMemo } from "react";
 import {
-  Alert,
   Image,
   Pressable,
   StyleSheet,
@@ -22,7 +21,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GoogleBrandMark, GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { SignInOptions } from "@/components/SignInOptions";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 
@@ -91,7 +90,6 @@ export default function SplashRoute() {
     isAuthBusy,
     isLoaded,
     preferences,
-    signInWithGoogle,
   } = useApp();
 
   useEffect(() => {
@@ -208,35 +206,23 @@ export default function SplashRoute() {
 
           <View style={styles.syncCard}>
             <View style={styles.syncHeader}>
-              <GoogleBrandMark size={18} framed />
+              <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: `${theme.gold}18` }}>
+                <Feather name="cloud" size={17} color={theme.gold} />
+              </View>
               <View style={styles.syncCopyWrap}>
                 <Text style={styles.syncTitle}>
-                  {isAuthenticated ? "Google sync is on" : "Sync from the first tap"}
+                  {isAuthenticated ? "Cloud sync is on" : "Sync across devices (optional)"}
                 </Text>
                 <Text style={styles.syncCopy}>
                   {isAuthenticated
-                    ? `Connected as ${accountEmail ?? "your Google account"}. Your sets and preferences are synced.`
-                    : "Sign in with Google here and your sets, likes, and preferences will sync as soon as you connect."}
+                    ? `Connected as ${accountEmail ?? "your account"}. Your sets and preferences are synced.`
+                    : "Sign in to keep your sets, likes and preferences in sync on all your devices. You can also start without an account and sign in later in Settings."}
                 </Text>
               </View>
             </View>
 
             {!isAuthenticated ? (
-              <GoogleSignInButton
-                busy={isAuthBusy}
-                disabled={!isLoaded}
-                busyLabel="Connecting..."
-                onPress={async () => {
-                  try {
-                    await signInWithGoogle();
-                  } catch (error) {
-                    const message = error instanceof Error ? error.message : "Google sign-in failed";
-                    if (message !== "Google sign-in was cancelled") {
-                      Alert.alert("Could not connect Google", message);
-                    }
-                  }
-                }}
-              />
+              <SignInOptions disabled={!isLoaded} />
             ) : (
               <View style={styles.syncedPill}>
                 <Feather name="check-circle" size={15} color={theme.gold} />
@@ -246,20 +232,8 @@ export default function SplashRoute() {
           </View>
 
           <Pressable
-            onPress={async () => {
-              if (!isAuthenticated) {
-                try {
-                  await signInWithGoogle();
-                } catch (error) {
-                  const message = error instanceof Error ? error.message : "Google sign-in failed";
-                  if (message !== "Google sign-in was cancelled") {
-                    Alert.alert("Could not connect Google", message);
-                  }
-                }
-              } else {
-                router.push("/onboarding");
-              }
-            }}
+            onPress={() => router.push("/onboarding")}
+            accessibilityRole="button"
             style={({ pressed }) => [
               styles.getStartedBtn,
               { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
@@ -271,8 +245,8 @@ export default function SplashRoute() {
               end={{ x: 1, y: 0 }}
               style={styles.btnGradient}
             >
-              <Text style={styles.btnText}>{isAuthenticated ? "Get Started" : "Sign in to Get Started"}</Text>
-              <Feather name={isAuthenticated ? "arrow-right" : "log-in"} size={20} color="#FFFFFF" />
+              <Text style={styles.btnText}>{isAuthenticated ? "Get Started" : "Get Started without an account"}</Text>
+              <Feather name="arrow-right" size={20} color="#FFFFFF" />
             </LinearGradient>
           </Pressable>
         </Animated.View>

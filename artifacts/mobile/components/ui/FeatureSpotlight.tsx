@@ -3,7 +3,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 
 const SEEN_KEY_PREFIX = "@mosaicbeats_ftue_seen:";
@@ -86,7 +85,9 @@ export function FeatureSpotlight({
       onRequestClose={dismiss}
       statusBarTranslucent
     >
-      <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(160)} style={styles.backdrop}>
+      {/* The Modal's own fade animates this. A Reanimated entering animation here never ran on
+          web, which left an invisible backdrop that swallowed the first tap. */}
+      <View style={styles.backdrop}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={dismiss}
@@ -109,7 +110,7 @@ export function FeatureSpotlight({
             <Text style={styles.ctaText}>{ctaLabel}</Text>
           </Pressable>
         </View>
-      </Animated.View>
+      </View>
     </Modal>
   );
 }

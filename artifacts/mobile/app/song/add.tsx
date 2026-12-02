@@ -18,6 +18,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LANGUAGES, WEDDING_MOMENTS } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { MusicImportSheet } from "@/components/MusicImportSheet";
+import type { MusicProvider, MusicTrack } from "@/lib/music-search";
 import { rankMomentsForSongCandidate, type MomentMatchOption } from "@/lib/moment-match";
 import { rankSetsForSongCandidate } from "@/lib/set-match";
 import type { Song } from "@/constants/data";
@@ -100,6 +102,8 @@ export default function AddCustomSongScreen() {
   const [title, setTitle] = useState(() => parsedQuery.title);
   const [artist, setArtist] = useState(() => parsedQuery.artist);
   const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [importProvider, setImportProvider] = useState<MusicProvider | null>(null);
+  const [importedTrack, setImportedTrack] = useState<MusicTrack | null>(null);
   const [bpmText, setBpmText] = useState("");
   const [energyScore, setEnergyScore] = useState(60);
   const [selectedLanguage, setSelectedLanguage] = useState("English");
@@ -226,14 +230,26 @@ export default function AddCustomSongScreen() {
   const toggleCultureTag = (tag: string) =>
     setSelectedCultureTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]);
 
+  // No link → no video id. The app then offers a YouTube search for the song (see
+  // youTubeUrlForSong) instead of pointing at an unrelated video.
   const extractVideoId = (url: string): string => {
-    if (!url.trim()) return "dQw4w9WgXcQ";
-    const match = url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
-    return match?.[1] ?? (url.trim().slice(0, 11) || "dQw4w9WgXcQ");
+    const trimmed = url.trim();
+    if (!trimmed) return "";
+    const match = trimmed.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+    if (match?.[1]) return match[1];
+    return /^[A-Za-z0-9_-]{11}$/.test(trimmed) ? trimmed : "";
+  };
+
+  const handleImportPick = (track: MusicTrack) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setTitle(track.title);
+    setArtist(track.artist);
+    setImportedTrack(track);
+    setImportProvider(null);
   };
 
   const resetFormFields = () => {
-    setTitle(""); setArtist(""); setYoutubeUrl(""); setBpmText("");
+    setTitle(""); setArtist(""); setYoutubeUrl(""); setBpmText(""); setImportedTrack(null);
     setSelectedTags([]); setSelectedCultureTags([]);
   };
 
@@ -269,6 +285,8 @@ export default function AddCustomSongScreen() {
       tags: selectedTags, energyScore,
       dholScore: draftDholScore, danceability: draftDanceability, bpmRange,
       youtubeVideoId: extractVideoId(youtubeUrl),
+      ...(importedTrack?.previewUrl ? { previewUrl: importedTrack.previewUrl } : {}),
+      ...(importedTrack?.artworkUrl ? { artworkUrl: importedTrack.artworkUrl } : {}),
       moments: selectedMomentId ? [selectedMomentId] : [],
       familyFriendly: true,
     };
@@ -329,43 +347,44 @@ export default function AddCustomSongScreen() {
           </View>
         ) : null}
 
-        {/* Streaming import shell — UI placeholder for future OAuth connections */}
+        {/* Import title, artist, artwork and preview from Spotify or Apple Music */}
         <View style={styles.streamSection}>
           <Text style={styles.streamLabel}>Import from streaming</Text>
           <View style={styles.streamCards}>
-            <TouchableOpacity
-              style={[styles.streamCard, { borderColor: "#1DB95440" }]}
-              activeOpacity={0.8}
-              onPress={() => Alert.alert("Spotify Import", "Spotify integration is coming soon. Add your song manually below in the meantime.", [{ text: "OK" }])}
-            >
-              <View style={[styles.streamIcon, { backgroundColor: "#1DB95420" }]}>
-                <Text style={{ fontSize: 20 }}>🎵</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.streamCardTitle}>Spotify</Text>
-                <Text style={styles.streamCardSub}>Coming soon</Text>
-              </View>
-              <View style={styles.streamComingSoon}>
-                <Text style={styles.streamComingSoonText}>Soon</Text>
-              </View>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.streamCard, { borderColor: "#FC3C4440" }]}
-              activeOpacity={0.8}
-              onPress={() => Alert.alert("Apple Music Import", "Apple Music integration is coming soon. Add your song manually below in the meantime.", [{ text: "OK" }])}
-            >
-              <View style={[styles.streamIcon, { backgroundColor: "#FC3C4420" }]}>
-                <Text style={{ fontSize: 20 }}>🎶</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.streamCardTitle}>Apple Music</Text>
-                <Text style={styles.streamCardSub}>Coming soon</Text>
-              </View>
-              <View style={[styles.streamComingSoon, { backgroundColor: "#FC3C4415", borderColor: "#FC3C4440" }]}>
-                <Text style={[styles.streamComingSoonText, { color: "#FC3C44" }]}>Soon</Text>
-              </View>
-            </TouchableOpacity>
+            {([
+              { provider: "spotify" as const, name: "Spotify", color: "#1DB954", icon: "🎵" },
+              { provider: "apple_music" as const, name: "Apple Music", color: "#FC3C44", icon: "🎶" },
+            ]).map((item) => (
+              <TouchableOpacity
+                key={item.provider}
+                style={[styles.streamCard, { borderColor: `${item.color}40` }]}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setImportProvider(item.provider); }}
+              >
+                <View style={[styles.streamIcon, { backgroundColor: `${item.color}20` }]}>
+                  <Text style={{ fontSize: 20 }}>{item.icon}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.streamCardTitle}>{item.name}</Text>
+                  <Text style={styles.streamCardSub}>Search and import a song</Text>
+                </View>
+                <Feather name="search" size={16} color={item.color} />
+              </TouchableOpacity>
+            ))}
           </View>
+          {importedTrack ? (
+            <View style={styles.importedChip}>
+              <Feather name="check-circle" size={14} color={theme.gold} />
+              <Text style={styles.importedChipText} numberOfLines={1}>
+                Imported from {importedTrack.provider === "spotify" ? "Spotify" : "Apple Music"}
+                {importedTrack.previewUrl ? " · preview included" : ""}
+              </Text>
+              <Pressable onPress={() => setImportedTrack(null)} hitSlop={8} accessibilityLabel="Remove import">
+                <Feather name="x" size={14} color={theme.muted} />
+              </Pressable>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.section}>
@@ -629,6 +648,13 @@ export default function AddCustomSongScreen() {
           </LinearGradient>
         </Pressable>
       </View>
+
+      <MusicImportSheet
+        provider={importProvider}
+        initialQuery={[title, artist].filter((v) => v.trim()).join(" ")}
+        onPick={handleImportPick}
+        onClose={() => setImportProvider(null)}
+      />
     </View>
   );
 }
@@ -650,12 +676,12 @@ function makeStyles(t: AppTheme) {
     streamSection: { gap: 8 },
     streamLabel: { color: t.textSecondary, fontFamily: "Poppins_500Medium", fontSize: 12, textTransform: "uppercase" as const, letterSpacing: 0.8 },
     streamCards: { gap: 8 },
+    importedChip: { flexDirection: "row" as const, alignItems: "center" as const, gap: 8, marginTop: 8, backgroundColor: `${t.gold}12`, borderColor: `${t.gold}35`, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+    importedChipText: { flex: 1, fontFamily: "Poppins_500Medium", fontSize: 12, color: t.text },
     streamCard: { flexDirection: "row" as const, alignItems: "center" as const, gap: 12, backgroundColor: t.card, borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12 },
     streamIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center" as const, justifyContent: "center" as const },
     streamCardTitle: { fontFamily: "Poppins_600SemiBold", fontSize: 14, color: t.text },
     streamCardSub: { fontFamily: "Poppins_400Regular", fontSize: 11, color: t.textSecondary, marginTop: 1 },
-    streamComingSoon: { backgroundColor: "#1DB95415", borderWidth: 1, borderColor: "#1DB95440", borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 },
-    streamComingSoonText: { fontFamily: "Poppins_600SemiBold", fontSize: 10, color: "#1DB954" },
     section: { gap: 8 },
     label: { color: t.textSecondary, fontFamily: "Poppins_500Medium", fontSize: 13, textTransform: "uppercase", letterSpacing: 0.8 },
     subLabel: { color: t.textSecondary, fontFamily: "Poppins_500Medium", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.8 },

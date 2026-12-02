@@ -90,7 +90,7 @@ function privacyPolicyHtml(): string {
   <table>
     <tr><th>Data</th><th>Purpose</th><th>Legal basis (GDPR)</th></tr>
     <tr>
-      <td><strong>Account data</strong> — name, email address and profile picture from your Google account, when you sign in.</td>
+      <td><strong>Account data</strong> — if you choose to sign in: your name, email address (with Sign in with Apple this may be an Apple relay address) and, for Google, your profile picture. Signing in is optional.</td>
       <td>Create and secure your account; sync your plans across devices.</td>
       <td>Contract, art. 6(1)(b).</td>
     </tr>
@@ -115,7 +115,7 @@ function privacyPolicyHtml(): string {
       <td>Legitimate interest, art. 6(1)(f), in running the guest request feature the host has turned on.</td>
     </tr>
     <tr>
-      <td><strong>Connected services</strong> — if you connect YouTube: an encrypted access token and your channel's ID, name and picture. If you connect Spotify or Apple Music: access tokens.</td>
+      <td><strong>Connected services</strong> — if you connect YouTube: an encrypted access token and your channel's ID, name and picture. If you connect Spotify: an encrypted access token, your Spotify user ID and display name. When you search Spotify or Apple Music to import a song, only the search words are sent.</td>
       <td>Create playlists and import music at your request.</td>
       <td>Contract, art. 6(1)(b).</td>
     </tr>
@@ -147,7 +147,7 @@ function privacyPolicyHtml(): string {
     <li><strong>Expo</strong> (USA) — delivery of push notifications.</li>
     <li><strong>Apple</strong> — 30-second song previews and album artwork are fetched from Apple Music / iTunes. Our server only sends song titles and artist names; your device then loads the audio and images directly from Apple, which means Apple receives your IP address. See <a href="https://www.apple.com/legal/privacy/">Apple's Privacy Policy</a>.</li>
     <li><strong>Google / YouTube</strong> — music videos are played through YouTube's embedded player (privacy-enhanced mode), and YouTube features use the YouTube API Services (section 5). See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
-    <li><strong>Spotify</strong> (Sweden) — only if you connect your Spotify account. See the <a href="https://www.spotify.com/legal/privacy-policy/">Spotify Privacy Policy</a>.</li>
+    <li><strong>Spotify</strong> (Sweden) — song search when you import a song (search words only), and, if you connect your Spotify account, creating playlists from your sets. See the <a href="https://www.spotify.com/legal/privacy-policy/">Spotify Privacy Policy</a>.</li>
   </ul>
   <p>Several of these providers are located in or process data in the USA. Such transfers are based on the EU–US Data Privacy Framework where the provider is certified, and otherwise on the European Commission's standard contractual clauses (GDPR art. 46). We may also disclose data where required by law.</p>
 
@@ -161,14 +161,15 @@ function privacyPolicyHtml(): string {
   <ul>
     <li><strong>Account and synced plans</strong>: until you delete your account. Deletion removes them from our database immediately; copies may remain in our providers' backups for a limited period until they are overwritten.</li>
     <li><strong>Anonymous device data</strong> (when you are not signed in): kept while you use the app. Contact us to have it deleted.</li>
-    <li><strong>Guest song requests</strong>: deleted automatically after 24 hours.</li>
-    <li><strong>Spotify / Apple Music tokens and push tokens</strong>: held in server memory until you disconnect, delete your account or our server restarts.</li>
+    <li><strong>Guest song requests</strong>: deleted automatically after 24 hours. Only the event host can see them.</li>
+    <li><strong>Spotify and YouTube connections</strong>: until you disconnect them or delete your account.</li>
+    <li><strong>Push tokens</strong>: until you delete your account or ask us to delete them; they stop working when you uninstall the app.</li>
     <li><strong>Technical logs</strong>: kept for a limited period according to our hosting provider's log retention.</li>
     <li>Data stored locally on your device stays there until you delete the app or its data.</li>
   </ul>
 
   <h2>7. Deleting your account</h2>
-  <p>You can delete your account at any time in the app under <strong>Settings → Account → Delete account</strong>. This permanently deletes your account, your synced data and the YouTube connection, and resets the app on that device. You can also ask us to delete your data by emailing ${e.emailLink}. Deleting your account does not cancel a subscription; cancel that in your App Store or Google Play account settings.</p>
+  <p>You can delete your account at any time in the app under <strong>Settings → Account → Delete account</strong>. This permanently deletes your account, your synced data on all your devices and the YouTube and Spotify connections, and resets the app on that device. You can also ask us to delete your data by emailing ${e.emailLink}. Deleting your account does not cancel a subscription; cancel that in your App Store or Google Play account settings.</p>
 
   <h2>8. Your rights</h2>
   <p>You have the right to access, correct and delete your personal data, to restrict or object to our processing, to data portability, and to withdraw consent at any time without affecting processing carried out before the withdrawal. Contact us at ${e.emailLink} to use these rights; we will answer within one month.</p>

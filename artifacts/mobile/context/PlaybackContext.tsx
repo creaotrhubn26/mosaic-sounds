@@ -1,4 +1,4 @@
-import { Audio, InterruptionModeAndroid, InterruptionModeIOS, type AVPlaybackStatus } from "expo-av";
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatus } from "expo-audio";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Song } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
@@ -28,14 +28,24 @@ type PlaybackContextType = {
 
 const PlaybackContext = createContext<PlaybackContextType | null>(null);
 
-function getReasonFromStatus(status: AVPlaybackStatus): string {
-  if (status.isLoaded) {
-    return "";
-  }
+const LOAD_TIMEOUT_MS = 12_000;
 
-  return typeof status.error === "string" && status.error.trim().length > 0
-    ? status.error.trim()
-    : "This song preview could not be played.";
+// expo-audio starts loading in the background; wait until the preview is playable (or fails).
+function waitUntilLoaded(player: AudioPlayer): Promise<boolean> {
+  if (player.isLoaded) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      subscription.remove();
+      resolve(false);
+    }, LOAD_TIMEOUT_MS);
+    const subscription = player.addListener("playbackStatusUpdate", (status) => {
+      if (status.isLoaded) {
+        clearTimeout(timer);
+        subscription.remove();
+        resolve(true);
+      }
+    });
+  });
 }
 
 function getPlaybackLoadingLabel(_song: Song, _playbackMode: PlaybackMode): string {
@@ -52,7 +62,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
   const [positionMs, setPositionMs] = useState(0);
   const [durationMs, setDurationMs] = useState(0);
 
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const soundRef = useRef<AudioPlayer | null>(null);
   const currentSongIdRef = useRef<string | null>(null);
   const loadRequestIdRef = useRef(0);
 
@@ -74,50 +84,37 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
     if (!activeSound) return;
 
     try {
-      await activeSound.stopAsync();
+      activeSound.pause();
+      activeSound.remove();
     } catch {
-      // Ignore stop failures during teardown.
-    }
-
-    try {
-      await activeSound.unloadAsync();
-    } catch {
-      // Ignore unload failures during teardown.
+      // Ignore failures during teardown.
     }
   }, []);
 
-  const handlePlaybackStatusUpdate = useCallback((playbackStatus: AVPlaybackStatus) => {
-    if (!playbackStatus.isLoaded) {
-      if (currentSongIdRef.current) {
-        setStatus("paused");
-      } else {
-        setStatus("idle");
-      }
-      return;
-    }
+  const handlePlaybackStatusUpdate = useCallback((playbackStatus: AudioStatus) => {
+    // Still buffering: keep the "loading" state rather than flashing "paused".
+    if (!playbackStatus.isLoaded) return;
 
-    const nextDuration = playbackStatus.durationMillis ?? 0;
+    const nextDuration = Math.round((playbackStatus.duration ?? 0) * 1000);
     if (playbackStatus.didJustFinish) {
       setStatus("paused");
       setPositionMs(0);
       setDurationMs(nextDuration);
-      void soundRef.current?.setPositionAsync(0).catch(() => {});
+      void soundRef.current?.seekTo(0).catch(() => {});
       return;
     }
 
-    setPositionMs(playbackStatus.positionMillis ?? 0);
+    setPositionMs(Math.round((playbackStatus.currentTime ?? 0) * 1000));
     setDurationMs(nextDuration);
-    setStatus(playbackStatus.isPlaying ? "playing" : "paused");
+    setStatus(playbackStatus.playing ? "playing" : "paused");
   }, []);
 
   useEffect(() => {
-    void Audio.setAudioModeAsync({
-      allowsRecordingIOS: false,
-      interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
-      interruptionModeIOS: InterruptionModeIOS.DuckOthers,
-      playsInSilentModeIOS: true,
-      shouldDuckAndroid: true,
-      staysActiveInBackground: false,
+    void setAudioModeAsync({
+      allowsRecording: false,
+      interruptionMode: "duckOthers",
+      playsInSilentMode: true,
+      shouldPlayInBackground: false,
     }).catch(() => {
       // Web and unsupported environments can ignore audio mode setup.
     });
@@ -143,13 +140,13 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
 
   const pausePlayback = useCallback(async () => {
     if (!soundRef.current) return;
-    await soundRef.current.pauseAsync();
+    soundRef.current.pause();
     setStatus("paused");
   }, []);
 
   const resumePlayback = useCallback(async () => {
     if (!soundRef.current) return;
-    await soundRef.current.playAsync();
+    soundRef.current.play();
     setStatus("playing");
   }, []);
 
@@ -214,30 +211,18 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       setDurationMs(resolvedSource.durationMs ?? 0);
       setPositionMs(0);
 
-      const { sound, status: initialStatus } = await Audio.Sound.createAsync(
-        { uri: resolvedSource.url },
-        {
-          shouldPlay: true,
-          progressUpdateIntervalMillis: 500,
-        },
-        handlePlaybackStatusUpdate,
-      );
+      const player = createAudioPlayer({ uri: resolvedSource.url }, { updateInterval: 500 });
+      player.addListener("playbackStatusUpdate", handlePlaybackStatusUpdate);
+      soundRef.current = player;
+      player.play();
 
+      const loaded = await waitUntilLoaded(player);
       if (requestId !== loadRequestIdRef.current) {
-        await sound.unloadAsync().catch(() => {});
-        return { ok: true };
+        return { ok: true }; // a newer tap took over and already replaced this player
       }
-
-      soundRef.current = sound;
-      handlePlaybackStatusUpdate(initialStatus);
-
-      if (!initialStatus.isLoaded) {
-        const reason = getReasonFromStatus(initialStatus);
+      if (!loaded) {
         await stopPlayback();
-        return {
-          ok: false,
-          reason: reason || "This song preview could not be played.",
-        };
+        return { ok: false, reason: "This song preview could not be played." };
       }
 
       return { ok: true };

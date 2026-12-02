@@ -19,6 +19,7 @@ export function redirectSystemPath({
     cleaned.startsWith("/moment/") ||
     cleaned === "/auth/google" ||
     cleaned === "/auth/youtube" ||
+    cleaned === "/auth/spotify" ||
     cleaned.startsWith("/(tabs)") ||
     cleaned === "/"
   ) {

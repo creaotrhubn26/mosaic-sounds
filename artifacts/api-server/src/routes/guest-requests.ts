@@ -1,109 +1,115 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
+import {
+  addRequest,
+  assertSessionId,
+  authorizeOwner,
+  deleteRequest,
+  getSessionOpen,
+  getSessionOwnerClient,
+  GuestRequestError,
+  listRequests,
+  setSessionOpen,
+  setSessionOwnerClient,
+} from "../lib/guest-requests";
 import { sendPushNotification } from "./push";
 
+// Guest song requests. Owner calls (reading the list, closing, deleting) need the host's
+// secret in the X-Owner-Secret header; see lib/guest-requests.ts.
 const router: IRouter = Router();
 
-type GuestRequest = {
-  id: string;
-  sessionId: string;
-  guestName: string;
-  song: string;
-  artist?: string;
-  createdAt: number;
-};
-
-type Session = {
-  open: boolean;
-  requests: GuestRequest[];
-  ownerClientId?: string;
-};
-
-const store = new Map<string, Session>();
-
-const MAX_PER_SESSION = 200;
-
-function getSession(sessionId: string): Session {
-  if (!store.has(sessionId)) store.set(sessionId, { open: true, requests: [] });
-  return store.get(sessionId)!;
+function ownerSecret(req: Request): string | undefined {
+  return req.header("x-owner-secret") ?? undefined;
 }
 
-function pruneOld() {
-  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-  store.forEach((session, sid) => {
-    const kept = session.requests.filter((r) => r.createdAt > cutoff);
-    if (kept.length === 0 && session.open) store.delete(sid);
-    else session.requests = kept;
-  });
+function handleError(res: Response, error: unknown) {
+  if (error instanceof GuestRequestError) {
+    res.status(error.statusCode).json({ error: error.message });
+    return;
+  }
+  throw error;
 }
 
-// Get requests + open status
-router.get("/guest-requests/:sessionId", (req, res) => {
-  const session = getSession(req.params.sessionId);
-  res.json({ open: session.open, requests: session.requests });
+// Guests get only the open flag; the host (with the owner secret) also gets the requests.
+router.get("/guest-requests/:sessionId", async (req, res) => {
+  try {
+    const sessionId = assertSessionId(req.params.sessionId);
+    const open = await getSessionOpen(sessionId);
+    if (!ownerSecret(req)) {
+      res.json({ open });
+      return;
+    }
+    await authorizeOwner(sessionId, ownerSecret(req));
+    res.json({ open, requests: await listRequests(sessionId) });
+  } catch (error) {
+    handleError(res, error);
+  }
 });
 
-// Register owner client ID for push notifications
-router.put("/guest-requests/:sessionId/owner", (req, res) => {
-  const session = getSession(req.params.sessionId);
-  const { clientId } = req.body ?? {};
-  if (clientId) session.ownerClientId = String(clientId);
-  res.json({ ok: true });
+// Register the host's device for push notifications.
+router.put("/guest-requests/:sessionId/owner", async (req, res) => {
+  try {
+    const sessionId = assertSessionId(req.params.sessionId);
+    await authorizeOwner(sessionId, ownerSecret(req));
+    const clientId = typeof req.body?.clientId === "string" ? req.body.clientId.trim().slice(0, 200) : "";
+    if (clientId) await setSessionOwnerClient(sessionId, clientId);
+    res.json({ ok: true });
+  } catch (error) {
+    handleError(res, error);
+  }
 });
 
-// Toggle open/closed
-router.patch("/guest-requests/:sessionId/open", (req, res) => {
-  const session = getSession(req.params.sessionId);
-  const { open } = req.body ?? {};
-  session.open = Boolean(open);
-  res.json({ ok: true, open: session.open });
+router.patch("/guest-requests/:sessionId/open", async (req, res) => {
+  try {
+    const sessionId = assertSessionId(req.params.sessionId);
+    await authorizeOwner(sessionId, ownerSecret(req));
+    const open = Boolean(req.body?.open);
+    await setSessionOpen(sessionId, open);
+    res.json({ ok: true, open });
+  } catch (error) {
+    handleError(res, error);
+  }
 });
 
-// Submit a request
 router.post("/guest-requests", async (req, res) => {
-  const { sessionId, guestName, song, artist } = req.body ?? {};
-  if (!sessionId || !song) {
-    res.status(400).json({ error: "sessionId and song are required" });
-    return;
-  }
-  pruneOld();
-  const session = getSession(sessionId);
-  if (!session.open) {
-    res.status(403).json({ error: "Requests are currently closed" });
-    return;
-  }
-  if (session.requests.length >= MAX_PER_SESSION) {
-    res.status(429).json({ error: "Request limit reached" });
-    return;
-  }
-  const item: GuestRequest = {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    sessionId,
-    guestName: String(guestName || "Guest").slice(0, 60),
-    song: String(song).slice(0, 100),
-    artist: artist ? String(artist).slice(0, 80) : undefined,
-    createdAt: Date.now(),
-  };
-  session.requests.push(item);
-
-  // Push notification to owner
-  if (session.ownerClientId) {
-    void sendPushNotification({
-      clientId: session.ownerClientId,
-      title: `🎵 New song request`,
-      body: `${item.guestName} requested: ${item.song}${item.artist ? ` — ${item.artist}` : ""}`,
-      data: { type: "guest_request", sessionId, requestId: item.id },
+  try {
+    const { sessionId: rawSessionId, guestName, song, artist } = req.body ?? {};
+    if (typeof rawSessionId !== "string" || typeof song !== "string" || !song.trim()) {
+      res.status(400).json({ error: "sessionId and song are required" });
+      return;
+    }
+    const sessionId = assertSessionId(rawSessionId);
+    const item = await addRequest({
+      sessionId,
+      guestName: (typeof guestName === "string" && guestName.trim() ? guestName.trim() : "Guest").slice(0, 60),
+      song: song.trim().slice(0, 100),
+      artist: typeof artist === "string" && artist.trim() ? artist.trim().slice(0, 80) : undefined,
     });
-  }
 
-  res.json({ ok: true, id: item.id });
+    const ownerClientId = await getSessionOwnerClient(sessionId);
+    if (ownerClientId) {
+      await sendPushNotification({
+        clientId: ownerClientId,
+        title: "🎵 New song request",
+        body: `${item.guestName} requested: ${item.song}${item.artist ? ` — ${item.artist}` : ""}`,
+        data: { type: "guest_request", sessionId, requestId: item.id },
+      });
+    }
+
+    res.json({ ok: true, id: item.id });
+  } catch (error) {
+    handleError(res, error);
+  }
 });
 
-// Dismiss a single request
-router.delete("/guest-requests/:sessionId/:id", (req, res) => {
-  const { sessionId, id } = req.params;
-  const session = getSession(sessionId);
-  session.requests = session.requests.filter((r) => r.id !== id);
-  res.json({ ok: true });
+router.delete("/guest-requests/:sessionId/:id", async (req, res) => {
+  try {
+    const sessionId = assertSessionId(req.params.sessionId);
+    await authorizeOwner(sessionId, ownerSecret(req));
+    await deleteRequest(sessionId, String(req.params.id).slice(0, 64));
+    res.json({ ok: true });
+  } catch (error) {
+    handleError(res, error);
+  }
 });
 
 export default router;
