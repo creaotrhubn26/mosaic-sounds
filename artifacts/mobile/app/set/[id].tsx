@@ -55,6 +55,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WEDDING_MOMENTS, SONG_META } from "@/constants/data";
 import type { Song } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
+import { resolveApiBaseUrl } from "@/lib/app-profile-api";
 import { getYouTubeVideoId } from "@/lib/song-overrides";
 import { Snackbar } from "@/components/ui/Snackbar";
 import { usePlayback } from "@/context/PlaybackContext";
@@ -244,8 +245,8 @@ export default function SetDetailScreen() {
   const buildDJInvitePayload = () => {
     const payload = { set: set!, momentLabel: moment?.label, eventType: preferences.eventType ?? "wedding" };
     const hash = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-    const domain = process.env.EXPO_PUBLIC_DOMAIN ?? "";
-    const url = `https://${domain}/dj-dashboard/#${hash}`;
+    // The DJ dashboard is served from the same site as the API (see netlify.toml).
+    const url = `${resolveApiBaseUrl()}/dj-dashboard/#${hash}`;
     const et = (preferences.eventType ?? "wedding") as string;
     const eventLabel =
       et === "birthday"   ? "birthday party" :

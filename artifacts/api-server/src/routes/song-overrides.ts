@@ -16,9 +16,9 @@ router.get("/song-overrides", async (_req, res) => {
   }
 });
 
-// Triggered by Vercel Cron daily. Protected by CRON_SECRET so direct hits don't burn quota.
-// Vercel sets `authorization: Bearer <CRON_SECRET>` on cron-initiated invocations when the
-// env var is set on the project.
+// Manual trigger for the YouTube-ID fix (the daily run is the Netlify scheduled function
+// netlify/functions/youtube-id-fix.mts). Protected by CRON_SECRET so direct hits don't burn
+// quota: send `authorization: Bearer <CRON_SECRET>`.
 router.post("/internal/youtube-id-fix-cron", async (req, res) => {
   const expected = process.env.CRON_SECRET?.trim();
   if (!expected) {

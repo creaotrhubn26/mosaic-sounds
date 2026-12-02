@@ -1,0 +1,36 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# Mosaic Beats on CreatorHub's Netlify (team "Creatorhub AS").
+# One site serves the landing page, the DJ dashboard and the API — see docs/deployment.md.
+
+[build]
+  command = "pnpm run build:netlify"
+  publish = "netlify-dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# The function sources live in artifacts/api-server/netlify/functions; the build pre-bundles
+# them with esbuild into functions-dist (the workspace packages ship TypeScript source, which
+# Netlify's file tracing would not compile).
+[functions]
+  directory = "artifacts/api-server/netlify/functions-dist"
+  # pg only loads its optional native binding when asked to; it is not installed.
+  ignored_node_modules = ["pg-native"]
+
+# Old links (app.json, store listings) point at /privacy and /terms; the pages are served by the API.
+[[redirects]]
+  from = "/privacy"
+  to = "/api/privacy"
+  status = 301
+
+[[redirects]]
+  from = "/terms"
+  to = "/api/terms"
+  status = 301
+
+# The DJ dashboard is a single-page app (e.g. /dj-dashboard/guest for guest requests).
+[[redirects]]
+  from = "/dj-dashboard/*"
+  to = "/dj-dashboard/index.html"
+  status = 200

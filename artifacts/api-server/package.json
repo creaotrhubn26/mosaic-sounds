@@ -7,11 +7,13 @@
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:netlify": "node ./build-netlify-functions.mjs"
   },
   "dependencies": {
     "@clerk/express": "^1.4.0",
-    "svix": "^1.40.0",
+    "@netlify/aws-lambda-compat": "2.0.4",
+    "@netlify/functions": "6.1.2",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
     "cookie-parser": "^1.4.7",
@@ -21,6 +23,8 @@
     "openai": "^6.32.0",
     "pino": "^9",
     "pino-http": "^10",
+    "serverless-http": "4.0.0",
+    "svix": "^1.40.0",
     "zod": "catalog:"
   },
   "devDependencies": {

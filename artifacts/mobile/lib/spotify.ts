@@ -1,9 +1,8 @@
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
+import { resolveApiBaseUrl } from "@/lib/app-profile-api";
 
-const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
-  ? `https://${process.env.EXPO_PUBLIC_DOMAIN}`
-  : "";
+const API_BASE = resolveApiBaseUrl();
 
 export type SpotifyTrack = {
   id: string;

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**Mosaic Beats** — multicultural wedding & event music planning platform. Repo dir is `mosaic-sounds`; README title is "Sound-Planner"; the user-facing brand is **Mosaic Beats**. The most thorough product-level doc lives in `replit.md` at the repo root (548-song DB, 9 event types, 32+ cultures, 6 UI languages, feature list, AsyncStorage keys, key file paths). Read it before making product-shaped decisions.
+**Mosaic Beats** — multicultural wedding & event music planning platform. Repo dir is `mosaic-sounds`; README title is "Sound-Planner"; the user-facing brand is **Mosaic Beats**. The most thorough product-level doc lives in `docs/product.md` (548-song DB, 9 event types, 32+ cultures, 6 UI languages, feature list, AsyncStorage keys, key file paths). Read it before making product-shaped decisions.
 
 ## Package manager — pnpm only
 
@@ -18,17 +18,17 @@ TypeScript uses `customConditions: ["workspace"]`, so workspace packages export 
 
 ```
 artifacts/             apps — each is an installable pnpm package, scripts live here
-  mobile/              Expo SDK 54 / React Native 0.81 / Expo Router v6 (port 18115)
+  mobile/              Expo SDK 54 / React Native 0.81 / Expo Router v6 (Metro on 8081)
   dj-dashboard/        React 19 + Vite 7 + Tailwind 4, full-screen DJ console (port 19966)
-  api-server/          Express 5 + Drizzle + Postgres + Zod, esbuild-bundled (port 3001)
-  mockup-sandbox/      Vite design/component preview (port 5173)
-  commercial-video/    Vite marketing site (port 3003)
+  api-server/          Express 5 + Drizzle + Postgres + Zod, esbuild-bundled (port 3001); Netlify functions in netlify/functions
+  commercial-video/    Vite landing page (port 3003)
 lib/                   shared workspace packages
   db/                  Drizzle schema + pool, single source of truth for SQL
   api-spec/            openapi.yaml — source of truth for the API contract
   api-zod/             GENERATED zod validators (orval output, do not hand-edit)
   api-client-react/    GENERATED TanStack Query hooks + fetch client (orval output)
-scripts/               internal repo automation (post-merge hook, etc.)
+scripts/               internal repo automation (build-netlify.mjs)
+docs/                  product.md (feature-level doc), deployment.md (Netlify, EAS, env vars, database)
 ```
 
 ## Common commands
@@ -36,25 +36,26 @@ scripts/               internal repo automation (post-merge hook, etc.)
 ### Root
 
 ```bash
-pnpm install                  # bootstrap (post-merge hook also pushes db schema)
+pnpm install                  # bootstrap
+pnpm --filter @workspace/api-spec codegen   # generated client/validators are not committed — run before typecheck/build
 pnpm typecheck                # lib/* (via tsc --build) + artifacts (--if-present)
 pnpm build                    # typecheck, then recursive build of every artifact
+pnpm run build:netlify        # what Netlify runs: codegen, typecheck, functions, web apps → netlify-dist/
 ```
 
 ### Per-artifact (use `--filter`)
 
 ```bash
-pnpm --filter @workspace/mobile dev          # Expo dev — requires Replit env vars (see below)
+pnpm --filter @workspace/mobile dev          # expo start — reads artifacts/mobile/.env (see .env.example)
 pnpm --filter @workspace/dj-dashboard dev    # Vite dev on 0.0.0.0
-pnpm --filter @workspace/api-server dev      # esbuild bundle then run dist/index.mjs (needs PORT, DATABASE_URL)
-pnpm --filter @workspace/mockup-sandbox dev
+pnpm --filter @workspace/api-server dev      # esbuild bundle then run dist/index.mjs (needs DATABASE_URL; PORT defaults to 3001)
 pnpm --filter @workspace/commercial-video dev
 
 pnpm --filter @workspace/<name> typecheck    # tsc --noEmit for one artifact
 pnpm --filter @workspace/<name> build        # build that artifact
 ```
 
-API server `dev` is `pnpm run build && pnpm run start` — it does NOT hot-reload; re-run on changes. The build output is a single bundled `dist/index.mjs`; native/optional modules are externalized (`build.mjs`). Mobile `dev` reads `EXPO_PACKAGER_PROXY_URL`, `EXPO_PUBLIC_DOMAIN`, `EXPO_PUBLIC_REPL_ID`, `REACT_NATIVE_PACKAGER_HOSTNAME`, `PORT` — set these when running off Replit.
+API server `dev` is `pnpm run build && pnpm run start` — it does NOT hot-reload; re-run on changes. The build output is a single bundled `dist/index.mjs`; native/optional modules are externalized (`build.mjs`). Mobile reads `EXPO_PUBLIC_API_BASE_URL` (the Netlify site, or the local API), `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` and the RevenueCat public keys; see `artifacts/mobile/.env.example`. The DJ dashboard dev server proxies `/api` to `API_PROXY_TARGET` (default `http://localhost:3001`).
 
 ### Database
 
@@ -65,7 +66,7 @@ pnpm --filter db push          # apply schema (safe, interactive on destructive 
 pnpm --filter db push-force    # apply schema with --force (skip prompts — destructive ok)
 ```
 
-The post-merge hook (`scripts/post-merge.sh`) runs `pnpm install --frozen-lockfile && pnpm --filter db push` automatically.
+Schema changes are not applied automatically on deploy: run `pnpm --filter db push` against the production `DATABASE_URL` when `lib/db/src/schema` changes.
 
 ### API codegen
 
@@ -115,9 +116,9 @@ Sign-in: `signInWithGoogle()` calls Clerk's `startOAuthFlow()` → `setActive({ 
 
 Mobile's "Open in DJ Dashboard" share encodes the set as base64 JSON into the URL hash: `https://.../#<base64 JSON>`. The web app parses `location.hash` on load. Don't break the encoding/decoding contract on either side; either both apps update, or neither does.
 
-### Replit specifics
+### Hosting
 
-`.replit` declares Node 24, the deployment target (`autoscale`), and shared env (RevenueCat API keys live there). The `runButton` workflow runs `commercial-video: web` only — other artifacts are started manually. `userenv.development` includes `SPOTIFY_CALLBACK_HOST` (the Replit dev domain). When running outside Replit, supply these env vars yourself.
+Everything web-facing is one Netlify site in CreatorHub's team (`netlify.toml` at the repo root): the landing page at `/`, the DJ dashboard at `/dj-dashboard/` (the mobile handoff URL), and the API at `/api/*` as Netlify Functions. `artifacts/api-server/build-netlify-functions.mjs` pre-bundles `netlify/functions/*.mts` with esbuild into `netlify/functions-dist/` because the workspace packages export TypeScript source, which Netlify's file tracing would not compile. The daily YouTube-ID fix is a scheduled function that starts a background function (scheduled functions are limited to 30 s). Postgres is external (`DATABASE_URL`). The mobile app is built and submitted with EAS (`artifacts/mobile/eas.json`). Env vars and setup: `docs/deployment.md`.
 
 ## Conventions worth following
 
@@ -126,5 +127,5 @@ Mobile's "Open in DJ Dashboard" share encodes the set as base64 JSON into the UR
 - New shared dep: add to `pnpm-workspace.yaml` `catalog:` and reference `catalog:` from artifact `package.json` unless there's a reason to pin per-artifact.
 - New AsyncStorage data: extend `AppProfileState` in `lib/profile-state.ts`, bump `APP_STATE_VERSION` if migration is needed, update `normalizeProfileState`.
 - Authenticated calls from mobile: take a `getToken: GetToken` parameter (from `useApp().getToken` → wraps Clerk's `useAuth().getToken`). Don't read tokens from AsyncStorage — Clerk owns session lifetime.
-- API server Vercel deploy: `artifacts/api-server/build-vercel.mjs` bundles the Express app as `api/index.mjs` for serverless Functions; deployed as the separate `mosaicbeats-api` Vercel project (not the Next.js `mosaicbeats-web` project).
+- API runs as a Netlify function: add routes to the Express app as usual; they are served under `/api/*` by `artifacts/api-server/netlify/functions/api.mts`. In-memory state (guest requests, Spotify/push tokens) does not survive between function instances.
 - Brand colors are tokenized (`#0F0708` bg, `#C8102E` crimson, `#D4A017` gold, `#FAF0E6` warm-white text). Use the existing tokens rather than introducing new hex values.

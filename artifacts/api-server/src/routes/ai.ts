@@ -3,9 +3,11 @@ import OpenAI from "openai";
 
 const router = Router();
 
+// OPENAI_API_KEY is required for this route; OPENAI_BASE_URL is optional (e.g. a gateway).
+// No client calls /ai/moment-suggestions today — the mobile app scores moments locally.
 const openai = new OpenAI({
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? "placeholder",
+  baseURL: process.env.OPENAI_BASE_URL || undefined,
+  apiKey: process.env.OPENAI_API_KEY ?? "missing-openai-api-key",
 });
 
 type MomentSuggestion = {

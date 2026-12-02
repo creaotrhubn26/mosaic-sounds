@@ -7,13 +7,9 @@ const [{ default: app }, { logger }] = await Promise.all([
   import("./lib/logger"),
 ]);
 
-const rawPort = process.env["PORT"];
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
+// Local development server only; in production the app runs as a Netlify function
+// (netlify/functions/api.mts) and this file is not used.
+const rawPort = process.env["PORT"] ?? "3001";
 
 const port = Number(rawPort);
 

@@ -16,7 +16,7 @@ build/
 .vercel
 .env*.local
 
-# Replit-specific local caches and skill registries — not source code
+# Local caches and agent skill registries — not source code
 .local
 .agents
 .expo
@@ -26,3 +26,6 @@ build/
 # Generated codegen output (regenerated via pnpm --filter @workspace/api-spec codegen)
 lib/api-zod/src/generated
 lib/api-client-react/src/generated
+netlify-dist/
+.netlify/
+artifacts/api-server/netlify/functions-dist/

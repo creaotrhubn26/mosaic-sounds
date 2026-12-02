@@ -23,7 +23,11 @@
         "NSMicrophoneUsageDescription": "Mosaic Beats uses the microphone for BPM detection from audio.",
         "NSCameraUsageDescription": "Mosaic Beats uses the camera to scan QR codes.",
         "NSPhotoLibraryUsageDescription": "Mosaic Beats saves playlist cards to your photo library.",
-        "UIBackgroundModes": ["audio", "fetch", "remote-notification"]
+        "UIBackgroundModes": [
+          "audio",
+          "fetch",
+          "remote-notification"
+        ]
       }
     },
     "android": {
@@ -44,12 +48,7 @@
       "favicon": "./assets/images/icon.png"
     },
     "plugins": [
-      [
-        "expo-router",
-        {
-          "origin": "https://replit.com/"
-        }
-      ],
+      "expo-router",
       "expo-font",
       "expo-web-browser",
       "@react-native-community/datetimepicker",

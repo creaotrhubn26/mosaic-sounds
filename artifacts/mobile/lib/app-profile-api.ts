@@ -87,11 +87,6 @@ export function resolveApiBaseUrl(): string {
     return trimTrailingSlash(explicit.trim());
   }
 
-  const domain = process.env.EXPO_PUBLIC_DOMAIN;
-  if (domain && domain.trim().length > 0) {
-    return `https://${trimTrailingSlash(domain.trim())}`;
-  }
-
   if (Platform.OS === "web" && typeof window !== "undefined") {
     return trimTrailingSlash(window.location.origin);
   }

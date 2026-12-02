@@ -1,6 +1,9 @@
 import pino from "pino";
 
-const isProduction = process.env.NODE_ENV === "production";
+// Pretty-printing runs in a worker thread, which doesn't survive bundling into a serverless
+// function. Only use it for local development (`pnpm dev` sets NODE_ENV=development); Netlify
+// doesn't set NODE_ENV for functions, so anything else logs plain JSON.
+const isProduction = process.env.NODE_ENV !== "development";
 
 export const logger = pino({
   level: process.env.LOG_LEVEL ?? "info",

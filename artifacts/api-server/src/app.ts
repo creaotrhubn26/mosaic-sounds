@@ -25,9 +25,9 @@ function isAllowedOrigin(origin: string | undefined): boolean {
     return false;
   }
 
+  // The web apps are served from the same Netlify site as the API (same origin, no CORS
+  // needed). Any other web origin must be listed in CORS_ALLOWED_ORIGINS.
   if (hostname === "localhost" || hostname === "127.0.0.1") return true;
-  if (hostname.endsWith(".vercel.app")) return true;
-  if (hostname.endsWith(".replit.dev") || hostname.endsWith(".replit.app")) return true;
 
   return false;
 }
