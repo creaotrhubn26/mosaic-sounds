@@ -142,6 +142,7 @@ function privacyPolicyHtml(): string {
   <ul>
     <li><strong>Clerk</strong> (USA) — sign-in and account management.</li>
     <li><strong>Netlify</strong> (USA) and our PostgreSQL database provider — hosting of our website and server, and storage of synced data.</li>
+    <li><strong>Anthropic</strong> (USA) — AI ranking of your event's moments and song suggestions per culture, using the Claude model. Only used if you have consented to cultural personalisation (section 3). We send your selected cultures, music languages, event type and app language, together with the app's standard moments and candidate songs from our catalogue; no names, email addresses, device IDs or your own notes. See <a href="https://www.anthropic.com/legal/privacy">Anthropic's Privacy Policy</a>.</li>
     <li><strong>RevenueCat</strong> (USA) — in-app purchase management. See the <a href="https://www.revenuecat.com/privacy">RevenueCat Privacy Policy</a>.</li>
     <li><strong>Expo</strong> (USA) — delivery of push notifications.</li>
     <li><strong>Apple</strong> — 30-second song previews and album artwork are fetched from Apple Music / iTunes. Our server only sends song titles and artist names; your device then loads the audio and images directly from Apple, which means Apple receives your IP address. See <a href="https://www.apple.com/legal/privacy/">Apple's Privacy Policy</a>.</li>

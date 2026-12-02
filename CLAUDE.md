@@ -90,7 +90,7 @@ There is no test runner configured anywhere in this repo. `typecheck` is the onl
 
 ### API server
 
-Express 5 mounted under `/api` (`src/app.ts`). Routes are registered in `src/routes/index.ts`: `health`, `ai`, `auth`, `youtube`, `app-state`, `song-preview`, `guest-requests`, `privacy`, `push`, `spotify`. Logger is pino with HTTP middleware. Entry point (`src/index.ts`) loads env via `load-env.ts`, then dynamically imports `app` + `logger` to ensure env is hydrated first.
+Express 5 mounted under `/api` (`src/app.ts`). Routes are registered in `src/routes/index.ts`: `health`, `ai-picks`, `auth`, `youtube`, `app-state`, `song-preview`, `guest-requests`, `privacy`, `push`, `spotify`. Logger is pino with HTTP middleware. Entry point (`src/index.ts`) loads env via `load-env.ts`, then dynamically imports `app` + `logger` to ensure env is hydrated first.
 
 Auth uses **Clerk** (`@clerk/express`). `src/lib/auth.ts` verifies the Clerk session JWT in the `Authorization: Bearer` header via `verifyToken(token, { secretKey })`, then loads the Clerk user via the Backend SDK. Required env: `CLERK_SECRET_KEY`. There is no local users/sessions table — Clerk is the source of truth for identity. A parallel anonymous-user track is keyed by `clientId` (cookie/header from the mobile app). `POST /api/auth/sync` calls `mergeClientStateIntoAccount` to attach anon profile state to a Clerk user on first sign-in. `POST /api/clerk/webhook` (mounted before global JSON parser in `app.ts` because Svix needs raw body) verifies the Svix signature with `CLERK_WEBHOOK_SIGNING_SECRET` and handles `user.deleted` cleanup.
 
@@ -118,7 +118,7 @@ Mobile's "Open in DJ Dashboard" share encodes the set as base64 JSON into the UR
 
 ### Hosting
 
-Everything web-facing is one Netlify site in CreatorHub's team (`netlify.toml` at the repo root): the landing page at `/`, the DJ dashboard at `/dj-dashboard/` (the mobile handoff URL), and the API at `/api/*` as Netlify Functions. `artifacts/api-server/build-netlify-functions.mjs` pre-bundles `netlify/functions/*.mts` with esbuild into `netlify/functions-dist/` because the workspace packages export TypeScript source, which Netlify's file tracing would not compile. The daily YouTube-ID fix is a scheduled function that starts a background function (scheduled functions are limited to 30 s). Postgres is external (`DATABASE_URL`). The mobile app is built and submitted with EAS (`artifacts/mobile/eas.json`). Env vars and setup: `docs/deployment.md`.
+Everything web-facing is one Netlify site in CreatorHub's team (`netlify.toml` at the repo root): the landing page at `/`, the DJ dashboard at `/dj-dashboard/` (the mobile handoff URL), and the API at `/api/*` as Netlify Functions. `artifacts/api-server/build-netlify-functions.mjs` pre-bundles `netlify/functions/*.mts` with esbuild into `netlify/functions-dist/` because the workspace packages export TypeScript source, which Netlify's file tracing would not compile. `/api/ai/picks` (Claude Haiku 5.5 via `@anthropic-ai/sdk`, logic in `src/lib/ai-picks.ts`) is its own rate-limited function (`ai-picks.mts`, excluded from `api.mts`); the mobile home screen shows local picks first and swaps in the AI result, so the endpoint may fail without breaking the feature. The daily YouTube-ID fix is a scheduled function that starts a background function (scheduled functions are limited to 30 s). Postgres is external (`DATABASE_URL`). The mobile app is built and submitted with EAS (`artifacts/mobile/eas.json`). Env vars and setup: `docs/deployment.md`.
 
 ## Conventions worth following
 

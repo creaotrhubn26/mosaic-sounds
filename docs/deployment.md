@@ -38,6 +38,7 @@ Scope **Functions** unless noted. Mark secrets as *Contains secret values*.
 | `CRON_SECRET` | for the daily job | Any long random string, e.g. `openssl rand -hex 32`. |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | for Spotify | Spotify developer app. `SPOTIFY_CALLBACK_HOST` is optional (`https://<site>`); without it the callback uses the request's host. |
 | `LEGAL_ORG_NUMBER`, `LEGAL_ADDRESS` | yes | Shown in the privacy policy and terms; missing values render as red placeholders. `LEGAL_ENTITY_NAME` defaults to `Creatorhub AS`, `LEGAL_CONTACT_EMAIL` to `support@mosaicbeats.app`. |
+| `ANTHROPIC_API_KEY` | for AI picks | Claude API key (console.anthropic.com) for `/api/ai/picks` (Claude Haiku 5.5). Without it the app shows its local picks. |
 | `CORS_ALLOWED_ORIGINS` | no | Comma-separated extra web origins allowed to call the API. Not needed for the site itself. |
 | `LOG_LEVEL` | no | Pino level, default `info`. |
 

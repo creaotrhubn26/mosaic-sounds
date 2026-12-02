@@ -12,4 +12,6 @@ export default withLambda(handler as Parameters<typeof withLambda>[0]);
 
 export const config: Config = {
   path: "/api/*",
+  // AI picks run in their own rate-limited function (ai-picks.mts).
+  excludedPath: ["/api/ai/*"],
 };

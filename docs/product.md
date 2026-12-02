@@ -53,7 +53,7 @@ Each has full moment arrays and is translated in all 6 UI languages.
 ### Music Features
 - **21+ wedding moments** per event type; culture-filtered (restrictedTo field)
 - **Smart recommendations**: culture + language + energy + vibe + clean-lyrics scoring
-- **AI moment suggestions**: culture-aware scoring matrix (17 moments × culture aliases), Essential/Recommended/Optional/Skip tiers
+- **AI moment suggestions**: culture-aware scoring matrix (17 moments × culture aliases), Essential/Recommended/Optional/Skip tiers — shown instantly, then upgraded by Claude Haiku 5.5 (`/api/ai/picks`, with cultural consent) which also picks up to 4 catalogue songs per culture; falls back to local scoring and local song picks on any failure
 - **SongCard**: BPM pulse dot, 3D flip animation revealing back metadata
 - **Sort & filter**: Recommended / Energy / Dhol; tag filter pills
 - **Search**: AsyncStorage history, filter pills, Levenshtein "Did you mean?", predictive autocomplete, decade filter pills (70s–2020s)

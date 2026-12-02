@@ -11,6 +11,7 @@
     "build:netlify": "node ./build-netlify-functions.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.15.0",
     "@clerk/express": "^1.4.0",
     "@netlify/aws-lambda-compat": "2.0.4",
     "@netlify/functions": "6.1.2",

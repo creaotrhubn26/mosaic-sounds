@@ -71,6 +71,32 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Song"
+  /ai/picks:
+    post:
+      operationId: getAiPicks
+      tags: [songs]
+      summary: AI-ranked event moments and per-culture song picks (Claude Haiku)
+      description: >
+        Ranks the event's standard moments and picks songs per culture from the candidates the
+        client sends (always songs from the app's own catalogue). Requires the user's cultural
+        consent on the client. Returns 503 when AI is unavailable; clients fall back to local scoring.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiPicksRequest"
+      responses:
+        "200":
+          description: AI picks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiPicksResponse"
+        "400":
+          description: Invalid request
+        "503":
+          description: AI unavailable — use local scoring
   /sets:
     get:
       operationId: getUserSets
@@ -158,6 +184,114 @@ paths:
           description: Deleted
 components:
   schemas:
+    AiPicksRequest:
+      type: object
+      required: [appLanguage, eventType, cultures, languages, moments, songCandidates]
+      properties:
+        appLanguage:
+          type: string
+          enum: [en, nb, hi, pa, ur, ta]
+        eventType:
+          type: string
+          maxLength: 30
+        cultures:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/AiPicksLabel"
+        languages:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 40
+        moments:
+          type: array
+          maxItems: 40
+          items:
+            $ref: "#/components/schemas/AiPicksLabel"
+        songCandidates:
+          type: array
+          maxItems: 8
+          items:
+            $ref: "#/components/schemas/AiPicksCandidateGroup"
+    AiPicksLabel:
+      type: object
+      required: [id, label]
+      properties:
+        id:
+          type: string
+          maxLength: 60
+        label:
+          type: string
+          maxLength: 80
+    AiPicksCandidateGroup:
+      type: object
+      required: [cultureId, songs]
+      properties:
+        cultureId:
+          type: string
+          maxLength: 60
+        songs:
+          type: array
+          maxItems: 25
+          items:
+            type: object
+            required: [id, title, artist]
+            properties:
+              id:
+                type: string
+                maxLength: 20
+              title:
+                type: string
+                maxLength: 120
+              artist:
+                type: string
+                maxLength: 120
+    AiPicksResponse:
+      type: object
+      required: [model, moments, songs]
+      properties:
+        model:
+          type: string
+        moments:
+          type: array
+          items:
+            type: object
+            required: [momentId, score, tag, reason]
+            properties:
+              momentId:
+                type: string
+              score:
+                type: integer
+                minimum: 1
+                maximum: 10
+              tag:
+                type: string
+                enum: [Essential, Recommended, Optional, Skip]
+              reason:
+                type: string
+        songs:
+          type: array
+          items:
+            type: object
+            required: [cultureId, picks]
+            properties:
+              cultureId:
+                type: string
+              picks:
+                type: array
+                items:
+                  type: object
+                  required: [songId, momentId, reason]
+                  properties:
+                    songId:
+                      type: string
+                    momentId:
+                      type: [string, "null"]
+                    reason:
+                      type: string
     HealthStatus:
       type: object
       properties:

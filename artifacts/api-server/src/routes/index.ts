@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import aiPicksRouter from "./ai-picks";
 import albumArtRouter from "./album-art";
 import appStateRouter from "./app-state";
 import authRouter from "./auth";
@@ -14,6 +15,7 @@ import spotifyRouter from "./spotify";
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(aiPicksRouter);
 router.use(albumArtRouter);
 router.use(authRouter);
 router.use(youtubeRouter);

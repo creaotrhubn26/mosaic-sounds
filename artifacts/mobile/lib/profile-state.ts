@@ -98,9 +98,28 @@ export type FavoriteFolder = {
   createdAt: string;
 };
 
+export type AIMomentPick = {
+  momentId: string;
+  score: number;
+  tag: "Essential" | "Recommended" | "Optional" | "Skip";
+  reason: string;
+};
+
+export type AISongPick = { songId: string; momentId: string | null; reason: string };
+
+// Last Claude result for the "AI picks" sheet. `key` identifies the request it answered
+// (cultures, languages, moments, candidates, app language) so it is reused only for the same input.
+export type AIPicks = {
+  key: string;
+  model: string;
+  moments: AIMomentPick[];
+  songs: Array<{ cultureId: string; picks: AISongPick[] }>;
+};
+
 export type AISuggestionsMeta = {
   cultures: string[];
   ts: number;
+  picks?: AIPicks | null;
 };
 
 export type AppUiState = {
@@ -336,6 +355,37 @@ function normalizePreferenceFields(input: Record<string, unknown>): UserPreferen
   };
 }
 
+const AI_TAGS: readonly AIMomentPick["tag"][] = ["Essential", "Recommended", "Optional", "Skip"];
+
+function normalizeAIPicks(value: unknown): AIPicks | null {
+  const input = asObject<Record<string, unknown>>(value, {});
+  if (typeof input.key !== "string" || typeof input.model !== "string") return null;
+  const moments = (Array.isArray(input.moments) ? input.moments : [])
+    .map((m) => asObject<Record<string, unknown>>(m, {}))
+    .filter((m) => typeof m.momentId === "string" && typeof m.score === "number" && AI_TAGS.includes(m.tag as AIMomentPick["tag"]))
+    .map((m) => ({
+      momentId: m.momentId as string,
+      score: m.score as number,
+      tag: m.tag as AIMomentPick["tag"],
+      reason: typeof m.reason === "string" ? m.reason : "",
+    }));
+  const songs = (Array.isArray(input.songs) ? input.songs : [])
+    .map((g) => asObject<Record<string, unknown>>(g, {}))
+    .filter((g) => typeof g.cultureId === "string")
+    .map((g) => ({
+      cultureId: g.cultureId as string,
+      picks: (Array.isArray(g.picks) ? g.picks : [])
+        .map((p) => asObject<Record<string, unknown>>(p, {}))
+        .filter((p) => typeof p.songId === "string")
+        .map((p) => ({
+          songId: p.songId as string,
+          momentId: typeof p.momentId === "string" ? p.momentId : null,
+          reason: typeof p.reason === "string" ? p.reason : "",
+        })),
+    }));
+  return { key: input.key, model: input.model, moments, songs };
+}
+
 function normalizeUiState(value: unknown): AppUiState {
   const input = asObject<Record<string, unknown>>(value, {});
   const aiMeta = asObject<Record<string, unknown>>(input.aiSuggestionsMeta, {});
@@ -351,6 +401,7 @@ function normalizeUiState(value: unknown): AppUiState {
         ? {
             cultures: asStringArray(aiMeta.cultures),
             ts: aiMeta.ts,
+            picks: normalizeAIPicks(aiMeta.picks),
           }
         : null,
   };

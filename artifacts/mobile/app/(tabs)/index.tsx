@@ -4,6 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   FlatList,
   Modal,
@@ -18,6 +19,17 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WEDDING_MOMENTS, getMomentsForEventType, type WeddingMoment } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
+import {
+  AI_PICKS_MAX_AGE_MS,
+  aiPicksRequestKey,
+  buildAIPicksRequest,
+  fetchAIPicks,
+  localSongPicks,
+  songPicksFromAI,
+  type CultureSongPicks,
+} from "@/lib/ai-picks";
+import { hasCulturalConsent } from "@/lib/cultural-consent";
+import type { AIPicks } from "@/lib/profile-state";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { FeatureSpotlight } from "@/components/ui/FeatureSpotlight";
 import { useBreakpoints } from "@/lib/layout";
@@ -266,12 +278,16 @@ export default function MomentsScreen() {
     [theme, isLargePhone, hPad]
   );
   const insets = useSafeAreaInsets();
-  const { sets, preferences, isLoaded, customMoments, setAISuggestionsMeta } = useApp();
+  const { sets, preferences, isLoaded, customMoments, aiSuggestionsMeta, setAISuggestionsMeta } = useApp();
   const [collapseUnplanned, setCollapseUnplanned] = useState(preferences.collapseUnplanned ?? false);
   const [showConfetti, setShowConfetti] = useState(false);
   const [selectedMomentId, setSelectedMomentId] = useState<string>("");
   const [showAIModal, setShowAIModal] = useState(false);
   const [aiSuggestions, setAISuggestions] = useState<Record<string, AISuggestion> | null>(null);
+  // "local" = built-in scoring, "loading" = local shown while Claude is asked, "ai" = Claude's ranking.
+  const [aiSource, setAISource] = useState<"local" | "loading" | "ai">("local");
+  const [cultureSongPicks, setCultureSongPicks] = useState<CultureSongPicks[]>([]);
+  const aiRequestIdRef = useRef(0);
   const sparkleAnim = useRef(new Animated.Value(1)).current;
   const { hydratedMomentIds, onViewableItemsChanged, viewabilityConfig } = useLazyMomentImages();
 
@@ -285,13 +301,51 @@ export default function MomentsScreen() {
       Animated.timing(sparkleAnim, { toValue: 1, duration: 120, useNativeDriver: true }),
     ]).start();
     const cultures = preferences.cultures ?? [];
-    if (cultures.length === 0) {
-      setAISuggestions(computeAISuggestions(["universal"], culturallyFilteredMoments));
-    } else {
-      setAISuggestions(computeAISuggestions(cultures, culturallyFilteredMoments));
-    }
+    // 1. Local ranking, shown immediately and kept whenever the AI can't answer.
+    const local = computeAISuggestions(cultures.length === 0 ? ["universal"] : cultures, culturallyFilteredMoments);
+    setAISuggestions(local);
     setShowAIModal(true);
-    void setAISuggestionsMeta({ cultures, ts: Date.now() });
+
+    // 2. Claude Haiku upgrade — only with cultural consent, for built-in moments.
+    const customIds = new Set(customMoments.map((m) => m.id));
+    const request = hasCulturalConsent(preferences)
+      ? buildAIPicksRequest(preferences, culturallyFilteredMoments.filter((m) => !customIds.has(m.id)))
+      : null;
+    setCultureSongPicks(request ? localSongPicks(request) : []);
+    const requestId = ++aiRequestIdRef.current;
+    if (!request) {
+      setAISource("local");
+      return;
+    }
+
+    const applyAIPicks = (picks: AIPicks) => {
+      const merged = { ...local };
+      for (const m of picks.moments) {
+        if (merged[m.momentId]) merged[m.momentId] = { score: m.score, tag: m.tag, reason: m.reason };
+      }
+      setAISuggestions(merged);
+      const aiSongs = songPicksFromAI(picks);
+      if (aiSongs.some((g) => g.picks.length > 0)) setCultureSongPicks(aiSongs);
+      setAISource("ai");
+    };
+
+    const key = aiPicksRequestKey(request);
+    const cached = aiSuggestionsMeta?.picks;
+    if (cached && cached.key === key && Date.now() - (aiSuggestionsMeta?.ts ?? 0) < AI_PICKS_MAX_AGE_MS) {
+      applyAIPicks(cached);
+      return;
+    }
+
+    setAISource("loading");
+    void fetchAIPicks(request).then((picks) => {
+      if (requestId !== aiRequestIdRef.current) return; // a newer tap took over
+      if (!picks) {
+        setAISource("local");
+        return;
+      }
+      applyAIPicks(picks);
+      void setAISuggestionsMeta({ cultures, ts: Date.now(), picks });
+    });
   };
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
@@ -577,8 +631,20 @@ export default function MomentsScreen() {
                   ? `Based on your cultures: ${(preferences.cultures ?? []).join(", ")}`
                   : "Add your cultures in Settings for personalised picks"}
               </Text>
+              {aiSource !== "local" && (
+                <View style={styles.aiSourceRow}>
+                  {aiSource === "loading" ? (
+                    <ActivityIndicator size="small" color={theme.gold} />
+                  ) : (
+                    <Feather name="zap" size={12} color={theme.gold} />
+                  )}
+                  <Text style={styles.aiSourceText}>
+                    {aiSource === "loading" ? "Refining with Claude AI…" : "Ranked by Claude AI"}
+                  </Text>
+                </View>
+              )}
             </View>
-            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 420 }}>
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 480 }}>
               {[...culturallyFilteredMoments]
                 .sort((a, b) => ((aiSuggestions?.[b.id]?.score ?? 0) - (aiSuggestions?.[a.id]?.score ?? 0)))
                 .map((moment) => {
@@ -613,6 +679,42 @@ export default function MomentsScreen() {
                     </Pressable>
                   );
                 })}
+              {cultureSongPicks.some((g) => g.picks.length > 0) && (
+                <View style={styles.aiSongsSection}>
+                  <Text style={styles.aiSectionTitle}>Song picks by culture</Text>
+                  {cultureSongPicks.filter((g) => g.picks.length > 0).map((group) => (
+                    <View key={group.cultureId} style={styles.aiCultureGroup}>
+                      <Text style={styles.aiCultureLabel}>{group.cultureLabel}</Text>
+                      {group.picks.map((pick) => {
+                        const targetMoment = pick.momentId && culturallyFilteredMoments.some((m) => m.id === pick.momentId)
+                          ? pick.momentId
+                          : null;
+                        return (
+                          <Pressable
+                            key={`${group.cultureId}-${pick.song.id}`}
+                            disabled={!targetMoment}
+                            onPress={() => {
+                              if (!targetMoment) return;
+                              setShowAIModal(false);
+                              router.push({ pathname: "/moment/[id]", params: { id: targetMoment } });
+                            }}
+                            style={styles.aiSongRow}
+                          >
+                            <Feather name="music" size={14} color={theme.gold} />
+                            <View style={{ flex: 1 }}>
+                              <Text style={styles.aiMomentLabel} numberOfLines={1}>{pick.song.title}</Text>
+                              <Text style={styles.aiMomentReason} numberOfLines={2}>
+                                {pick.song.artist}{pick.reason ? ` · ${pick.reason}` : ""}
+                              </Text>
+                            </View>
+                            {targetMoment ? <Feather name="chevron-right" size={14} color={theme.muted} /> : null}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ))}
+                </View>
+              )}
             </ScrollView>
             <Pressable onPress={() => setShowAIModal(false)} style={styles.aiModalClose}>
               <Text style={styles.aiModalCloseText}>Done</Text>
@@ -713,6 +815,13 @@ function makeStyles(t: AppTheme, layout: { isLargePhone: boolean; hPad: number }
     aiTagText: { fontFamily: "Poppins_600SemiBold", fontSize: 10 },
     aiMomentLabel: { color: t.text, fontFamily: "Poppins_600SemiBold", fontSize: 14, flex: 1 },
     aiMomentReason: { color: t.textSecondary, fontFamily: "Poppins_400Regular", fontSize: 11, marginTop: 2 },
+    aiSourceRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+    aiSourceText: { color: t.gold, fontFamily: "Poppins_500Medium", fontSize: 11 },
+    aiSongsSection: { gap: 10, marginTop: 12 },
+    aiSectionTitle: { color: t.textSecondary, fontFamily: "Poppins_600SemiBold", fontSize: 12, textTransform: "uppercase", letterSpacing: 0.8 },
+    aiCultureGroup: { gap: 4 },
+    aiCultureLabel: { color: t.gold, fontFamily: "Poppins_600SemiBold", fontSize: 13 },
+    aiSongRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
     aiModalClose: { backgroundColor: t.surface, borderRadius: 14, paddingVertical: 14, alignItems: "center", marginTop: 4 },
     aiModalCloseText: { color: t.textSecondary, fontFamily: "Poppins_600SemiBold", fontSize: 15 },
   });
