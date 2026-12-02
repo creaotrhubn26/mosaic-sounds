@@ -14,6 +14,8 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, SlideInRight, SlideOutLeft } from "react-native-reanimated";
 import { useTheme } from "@/context/ThemeContext";
+import { makeTr } from "@/constants/ui-strings";
+import { useApp } from "@/context/AppContext";
 
 const TUTORIAL_KEY = "mosaic_tutorial_seen_v2";
 const { width: SW } = Dimensions.get("window");
@@ -54,6 +56,7 @@ const STEPS: Step[] = [
 
 export function TutorialOverlay() {
   const theme = useTheme();
+  const tr = makeTr(useApp().preferences.appLanguage);
   const [visible, setVisible] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -113,14 +116,14 @@ export function TutorialOverlay() {
 
           {/* Content */}
           <Animated.View key={step} entering={SlideInRight.duration(300)} exiting={SlideOutLeft.duration(200)}>
-            <Text style={[styles.title, { color: theme.text }]}>{current.title}</Text>
-            <Text style={[styles.body, { color: theme.textSecondary }]}>{current.body}</Text>
+            <Text style={[styles.title, { color: theme.text }]}>{tr(current.title)}</Text>
+            <Text style={[styles.body, { color: theme.textSecondary }]}>{tr(current.body)}</Text>
           </Animated.View>
 
           {/* Actions */}
           <View style={styles.actions}>
             <TouchableOpacity onPress={dismiss} hitSlop={12} activeOpacity={0.7}>
-              <Text style={[styles.skipText, { color: theme.muted }]}>Skip</Text>
+              <Text style={[styles.skipText, { color: theme.muted }]}>{tr("Skip")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.nextBtn, { backgroundColor: current.color }]}
@@ -128,7 +131,7 @@ export function TutorialOverlay() {
               activeOpacity={0.85}
             >
               <Text style={styles.nextText}>
-                {step < STEPS.length - 1 ? "Next" : "Let's go"}
+                {tr(step < STEPS.length - 1 ? "Next" : "Let's go")}
               </Text>
               <Feather name={step < STEPS.length - 1 ? "arrow-right" : "check"} size={16} color="#FFFFFF" />
             </TouchableOpacity>

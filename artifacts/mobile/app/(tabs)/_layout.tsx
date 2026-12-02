@@ -7,35 +7,39 @@ import { SymbolView } from "expo-symbols";
 import React from "react";
 import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useTheme } from "@/context/ThemeContext";
+import { makeTr } from "@/constants/ui-strings";
+import { useApp } from "@/context/AppContext";
 
 function NativeTabLayout() {
+  const tr = makeTr(useApp().preferences.appLanguage);
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
         <Icon sf={{ default: "music.note", selected: "music.note.list" }} />
-        <Label>Moments</Label>
+        <Label>{tr("Moments")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="liked">
         <Icon sf={{ default: "heart", selected: "heart.fill" }} />
-        <Label>Favourites</Label>
+        <Label>{tr("Favourites")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="search">
         <Icon sf={{ default: "magnifyingglass", selected: "magnifyingglass.circle.fill" }} />
-        <Label>Search</Label>
+        <Label>{tr("Search")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="my-sets">
         <Icon sf={{ default: "list.bullet", selected: "list.bullet.rectangle.fill" }} />
-        <Label>My Sets</Label>
+        <Label>{tr("My Sets")}</Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} />
-        <Label>Settings</Label>
+        <Label>{tr("Settings")}</Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
 
 function ClassicTabLayout() {
+  const tr = makeTr(useApp().preferences.appLanguage);
   const theme = useTheme();
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
@@ -65,7 +69,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Moments",
+          title: tr("Moments"),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="music.note" tintColor={color} size={24} />
@@ -77,7 +81,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="liked"
         options={{
-          title: "Favourites",
+          title: tr("Favourites"),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="heart" tintColor={color} size={24} />
@@ -89,7 +93,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="search"
         options={{
-          title: "Search",
+          title: tr("Search"),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="magnifyingglass" tintColor={color} size={24} />
@@ -101,7 +105,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="my-sets"
         options={{
-          title: "My Sets",
+          title: tr("My Sets"),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="list.bullet" tintColor={color} size={24} />
@@ -113,7 +117,7 @@ function ClassicTabLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: "Settings",
+          title: tr("Settings"),
           tabBarIcon: ({ color }) =>
             isIOS ? (
               <SymbolView name="gearshape" tintColor={color} size={24} />

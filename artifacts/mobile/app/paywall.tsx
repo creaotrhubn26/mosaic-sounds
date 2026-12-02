@@ -188,7 +188,7 @@ export default function PaywallScreen() {
             <Feather name="x" size={22} color={theme.textSecondary} />
           </Pressable>
           <Text style={styles.eyebrow}>{tr("Upgrade to Pro")}</Text>
-          <Text style={styles.title}>The full Mosaic Beats{"\n"}experience</Text>
+          <Text style={styles.title}>{tr("The full Mosaic Beats\nexperience")}</Text>
           <Text style={styles.sub}>{tr("Music planning for every special moment, without limits.")}</Text>
         </View>
 
@@ -248,7 +248,7 @@ export default function PaywallScreen() {
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.ctaText}>
-                Subscribe — {isLoading ? "..." : priceFor(selected)}
+                {tr("Subscribe — {price}", { price: isLoading ? "..." : priceFor(selected) })}
               </Text>
             )}
           </LinearGradient>

@@ -474,15 +474,15 @@ export default function MomentsScreen() {
         <View style={styles.titleRow}>
           <View style={styles.titleGroup}>
             <Text style={styles.title}>
-              {preferences.eventType === "birthday" ? "Birthday Moments"
+              {tr(preferences.eventType === "birthday" ? "Birthday Moments"
                 : preferences.eventType === "corporate" ? "Corporate Moments"
                 : preferences.eventType === "party" ? "Party Moments"
-                : "Wedding Moments"}
+                : "Wedding Moments")}
             </Text>
             <Text style={styles.subtitle}>
-              {preferences.eventType === "corporate" ? "Plan your event's soundtrack"
+              {tr(preferences.eventType === "corporate" ? "Plan your event's soundtrack"
                 : preferences.eventType === "party" ? "Plan your party playlist"
-                : "Choose a moment to get music for"}
+                : "Choose a moment to get music for")}
             </Text>
           </View>
           <View style={styles.titleActions}>
