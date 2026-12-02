@@ -182,7 +182,7 @@ Full-screen dark DJ console for live performance:
 
 ## Legal / store compliance
 
-- Provider identity on the legal pages comes from env vars on the API server: `LEGAL_ENTITY_NAME`, `LEGAL_ORG_NUMBER`, `LEGAL_ADDRESS`, `LEGAL_CONTACT_EMAIL` (default `support@mosaicbeats.app`). Missing values render as red placeholders — set them before submitting to the stores.
+- Provider identity on the legal pages comes from env vars on the API server: `LEGAL_ENTITY_NAME` (default `Creatorhub AS`), `LEGAL_ORG_NUMBER`, `LEGAL_ADDRESS`, `LEGAL_CONTACT_EMAIL` (default `support@mosaicbeats.app`). Missing values render as red placeholders — set them before submitting to the stores.
 - The paywall reads renewal terms (`productCategory`, `subscriptionPeriod`) from the store product, so the auto-renew disclosure always matches what is actually sold.
 - iTunes previews show "Preview courtesy of Apple Music" with a link to the song on Apple Music (MiniPlayer and DJ Mode), as Apple's preview terms require.
 - Cultural/religious consent (GDPR art. 9): `lib/cultural-consent.ts` + `components/CulturalConsent.tsx`. Onboarding asks before the culture step and before continuing with Mehendi/Sangeet/Nikkah; `CulturalConsentGate` (root layout) asks existing installs that saved cultural data before consent existed; Settings → Legal has a withdraw switch. The decision is stored in `preferences.culturalDataConsent` (`status`, `decidedAt`, `version`). A declined consent strips cultures, sensitive event types and the AI culture cache in both the mobile and server normalizers; merges keep the newest decision. Bump `CULTURAL_CONSENT_VERSION` when the consent text changes materially.

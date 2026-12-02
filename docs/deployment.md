@@ -37,8 +37,7 @@ Scope **Functions** unless noted. Mark secrets as *Contains secret values*.
 | `YOUTUBE_API_KEY` | for the daily job | YouTube Data API key used by the YouTube-ID fixer. |
 | `CRON_SECRET` | for the daily job | Any long random string, e.g. `openssl rand -hex 32`. |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | for Spotify | Spotify developer app. `SPOTIFY_CALLBACK_HOST` is optional (`https://<site>`); without it the callback uses the request's host. |
-| `OPENAI_API_KEY` | no | Only for `/api/ai/moment-suggestions`, which no client calls today. `OPENAI_BASE_URL` is optional. |
-| `LEGAL_ENTITY_NAME`, `LEGAL_ORG_NUMBER`, `LEGAL_ADDRESS` | yes | Shown in the privacy policy and terms; missing values render as red placeholders. `LEGAL_CONTACT_EMAIL` defaults to `support@mosaicbeats.app`. |
+| `LEGAL_ORG_NUMBER`, `LEGAL_ADDRESS` | yes | Shown in the privacy policy and terms; missing values render as red placeholders. `LEGAL_ENTITY_NAME` defaults to `Creatorhub AS`, `LEGAL_CONTACT_EMAIL` to `support@mosaicbeats.app`. |
 | `CORS_ALLOWED_ORIGINS` | no | Comma-separated extra web origins allowed to call the API. Not needed for the site itself. |
 | `LOG_LEVEL` | no | Pino level, default `info`. |
 

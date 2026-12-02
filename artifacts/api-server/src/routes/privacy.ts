@@ -6,7 +6,7 @@ const router = Router();
 // Settings, and to be entered in App Store Connect / Google Play Console).
 //
 // The provider's identity is configured per deployment so it never has to be hard-coded:
-//   LEGAL_ENTITY_NAME   e.g. "Mosaic Beats AS"
+//   LEGAL_ENTITY_NAME   defaults to "Creatorhub AS"
 //   LEGAL_ORG_NUMBER    Norwegian organisation number (org.nr.)
 //   LEGAL_ADDRESS       postal address
 //   LEGAL_CONTACT_EMAIL defaults to support@mosaicbeats.app
@@ -31,7 +31,7 @@ function configured(name: string, placeholder: string): string {
 function legalEntity() {
   const email = escapeHtml(process.env.LEGAL_CONTACT_EMAIL?.trim() || "support@mosaicbeats.app");
   return {
-    name: configured("LEGAL_ENTITY_NAME", "company name"),
+    name: escapeHtml(process.env.LEGAL_ENTITY_NAME?.trim() || "Creatorhub AS"),
     orgNumber: configured("LEGAL_ORG_NUMBER", "organisation number"),
     address: configured("LEGAL_ADDRESS", "postal address"),
     email,
@@ -142,7 +142,6 @@ function privacyPolicyHtml(): string {
   <ul>
     <li><strong>Clerk</strong> (USA) — sign-in and account management.</li>
     <li><strong>Netlify</strong> (USA) and our PostgreSQL database provider — hosting of our website and server, and storage of synced data.</li>
-    <li><strong>OpenAI</strong> (USA), via our AI infrastructure provider — AI moment suggestions. We send only your selected cultures, languages and the list of event moments; no names, email addresses or other identifiers.</li>
     <li><strong>RevenueCat</strong> (USA) — in-app purchase management. See the <a href="https://www.revenuecat.com/privacy">RevenueCat Privacy Policy</a>.</li>
     <li><strong>Expo</strong> (USA) — delivery of push notifications.</li>
     <li><strong>Apple</strong> — 30-second song previews and album artwork are fetched from Apple Music / iTunes. Our server only sends song titles and artist names; your device then loads the audio and images directly from Apple, which means Apple receives your IP address. See <a href="https://www.apple.com/legal/privacy/">Apple's Privacy Policy</a>.</li>
