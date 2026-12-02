@@ -133,7 +133,7 @@ function makeStyles(t: AppTheme) {
     bulletRow: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
     bulletIcon: { marginTop: 3 },
     bulletText: { flex: 1, color: t.text, fontFamily: "Poppins_400Regular", fontSize: 14, lineHeight: 20 },
-    note: { color: t.muted, fontFamily: "Poppins_400Regular", fontSize: 12, lineHeight: 18 },
+    note: { color: t.textSecondary, fontFamily: "Poppins_400Regular", fontSize: 12, lineHeight: 18 },
     link: { color: t.gold, fontFamily: "Poppins_500Medium", fontSize: 13, textDecorationLine: "underline" },
     actions: { flexDirection: "row", gap: 10, marginTop: 4 },
     button: { flex: 1, minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },

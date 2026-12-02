@@ -23,6 +23,7 @@ import {
   AI_PICKS_MAX_AGE_MS,
   aiPicksRequestKey,
   buildAIPicksRequest,
+  cultureLabel,
   fetchAIPicks,
   localSongPicks,
   songPicksFromAI,
@@ -628,7 +629,7 @@ export default function MomentsScreen() {
               <Text style={styles.aiModalTitle}>AI Moment Picks</Text>
               <Text style={styles.aiModalSub}>
                 {(preferences.cultures ?? []).length > 0
-                  ? `Based on your cultures: ${(preferences.cultures ?? []).join(", ")}`
+                  ? `Based on your cultures: ${(preferences.cultures ?? []).map(cultureLabel).join(", ")}`
                   : "Add your cultures in Settings for personalised picks"}
               </Text>
               {aiSource !== "local" && (
@@ -673,7 +674,7 @@ export default function MomentsScreen() {
                             <Text style={[styles.aiTagText, { color: tc }]}>{s.tag}</Text>
                           </View>
                         </View>
-                        <Text style={styles.aiMomentReason} numberOfLines={1}>{s.reason}</Text>
+                        <Text style={styles.aiMomentReason} numberOfLines={2}>{s.reason}</Text>
                       </View>
                       <Feather name="chevron-right" size={14} color={theme.muted} />
                     </Pressable>
