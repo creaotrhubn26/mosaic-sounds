@@ -26,6 +26,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CULTURES, LANGUAGES, WEDDING_MOMENTS, getMomentsForEventType } from "@/constants/data";
 import type { EventType } from "@/constants/data";
 import { getCultureImage } from "@/constants/cultureImages";
+import { CulturalConsentCard } from "@/components/CulturalConsent";
+import { hasCulturalConsent, isSensitiveEventType } from "@/lib/cultural-consent";
 import { getT } from "@/constants/i18n";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
@@ -73,6 +75,7 @@ export default function OnboardingScreen() {
   const {
     preferences,
     setPreferences,
+    setCulturalDataConsent,
     onboardingDraftStep,
     setOnboardingDraftStep,
     clearOnboardingDraftStep,
@@ -98,6 +101,14 @@ export default function OnboardingScreen() {
   );
 
   const isWedding = eventType === "wedding";
+
+  // Explicit consent (GDPR art. 9) is asked before the culture step, and before continuing
+  // with an event type tied to a religious/ethnic tradition (Mehendi, Sangeet, Nikkah).
+  const consentGranted = hasCulturalConsent(preferences);
+  const [eventConsentPrompt, setEventConsentPrompt] = useState(false);
+  const [eventConsentDeclined, setEventConsentDeclined] = useState(false);
+  const [consentBusy, setConsentBusy] = useState(false);
+  const showConsent = eventConsentPrompt || (step === 1 && !consentGranted);
 
   useEffect(() => {
     if (
@@ -183,12 +194,41 @@ export default function OnboardingScreen() {
     setSelectedLanguages((prev) => prev.includes(id) ? prev.filter((l) => l !== id) : [...prev, id]);
   };
 
+  const goToStep = async (nextStep: number) => {
+    setStep(nextStep);
+    await (nextStep > 0 ? setOnboardingDraftStep(nextStep) : clearOnboardingDraftStep());
+  };
+
+  const handleConsentDecision = async (granted: boolean) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setConsentBusy(true);
+    try {
+      await setCulturalDataConsent(granted);
+    } finally {
+      setConsentBusy(false);
+    }
+
+    if (eventConsentPrompt) {
+      setEventConsentPrompt(false);
+      setEventConsentDeclined(!granted);
+      // Without consent the user stays on the event step and picks another event type.
+      if (granted) await goToStep(4);
+      return;
+    }
+
+    // Culture step: with consent the culture grid appears; without it, skip ahead.
+    if (!granted) {
+      setSelectedCultures([]);
+      await goToStep(2);
+    }
+  };
+
   const handleNext = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const isLastRealStep = step === 4;
     if (isLastRealStep) {
       await setPreferences({
-        cultures: selectedCultures,
+        cultures: consentGranted ? selectedCultures : [],
         languages: selectedLanguages,
         vibe,
         energy,
@@ -200,10 +240,13 @@ export default function OnboardingScreen() {
       router.replace("/(tabs)");
       return;
     }
+    if (step === 0 && isSensitiveEventType(eventType) && !consentGranted) {
+      setEventConsentPrompt(true);
+      return;
+    }
     let nextStep = step + 1;
     if (!isWedding && step === 0) nextStep = 4;
-    setStep(nextStep);
-    await (nextStep > 0 ? setOnboardingDraftStep(nextStep) : clearOnboardingDraftStep());
+    await goToStep(nextStep);
   };
 
   const handleBack = async () => {
@@ -284,16 +327,30 @@ export default function OnboardingScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Animated.View
-          key={step}
+          key={showConsent ? `consent-${step}` : step}
           entering={FadeInRight.duration(300)}
           exiting={FadeOutLeft.duration(200)}
           style={styles.stepContent}
         >
+          {showConsent && (
+            <CulturalConsentCard
+              busy={consentBusy}
+              onAgree={() => { void handleConsentDecision(true); }}
+              onDecline={() => { void handleConsentDecision(false); }}
+            />
+          )}
+
           {/* ── Step 0: Event Type ─────────────────────────────── */}
-          {step === 0 && (
+          {step === 0 && !showConsent && (
             <>
               <Text style={styles.stepTitle}>{t.onboarding.step0Title}</Text>
               <Text style={styles.stepSubtitle}>{t.onboarding.step0Sub}</Text>
+              {eventConsentDeclined && isSensitiveEventType(eventType) && (
+                <View style={[styles.consentNotice, { borderColor: `${theme.accent}55`, backgroundColor: `${theme.accent}12` }]}>
+                  <Feather name="shield" size={14} color={theme.accent} />
+                  <Text style={[styles.consentNoticeText, { color: theme.text }]}>{t.consent.eventRequiresConsent}</Text>
+                </View>
+              )}
               <View style={[styles.estimateChip, { borderColor: `${theme.gold}40`, backgroundColor: `${theme.gold}10` }]}>
                 <Feather name="layers" size={13} color={theme.gold} />
                 <Text style={[styles.estimateChipText, { color: theme.text }]} numberOfLines={1}>
@@ -357,7 +414,7 @@ export default function OnboardingScreen() {
           )}
 
           {/* ── Step 1: Culture ─────────────────────────────── */}
-          {step === 1 && (
+          {step === 1 && !showConsent && (
             <>
               <Text style={styles.stepTitle}>{t.onboarding.step1Title}</Text>
               <Text style={styles.stepSubtitle}>{t.onboarding.step1Sub}</Text>
@@ -529,6 +586,7 @@ export default function OnboardingScreen() {
         </Animated.View>
       </ScrollView>
 
+      {!showConsent && (
       <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
         <Pressable
           onPress={handleNext}
@@ -550,6 +608,7 @@ export default function OnboardingScreen() {
           </Pressable>
         )}
       </View>
+      )}
     </LinearGradient>
   );
 }
@@ -557,6 +616,16 @@ export default function OnboardingScreen() {
 function makeStyles(t: AppTheme) {
   return StyleSheet.create({
     container: { flex: 1 },
+    consentNotice: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 8,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 12,
+      marginBottom: 12,
+    },
+    consentNoticeText: { flex: 1, fontFamily: "Poppins_400Regular", fontSize: 13, lineHeight: 19 },
     header: { paddingHorizontal: 24, paddingBottom: 16 },
     progressTrack: { height: 4, borderRadius: 2, backgroundColor: t.border, overflow: "hidden" as const, marginBottom: 6 },
     progressFill: { height: 4, borderRadius: 2 },

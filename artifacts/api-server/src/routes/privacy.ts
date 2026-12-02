@@ -133,7 +133,9 @@ function privacyPolicyHtml(): string {
   <p>We do not use advertising, we do not sell personal data, and the app contains no third-party analytics or tracking SDKs.</p>
 
   <h2>3. Cultural and religious choices</h2>
-  <p>Some choices you can make, for example selecting a Nikkah, a Sikh ceremony or a particular cultural background, may reveal your religious beliefs or ethnic origin, which are special categories of personal data under GDPR art. 9. These choices are always optional. We use them only to recommend music for your event, never for any other profiling, and never share them for advertising. We process them on the basis of your explicit consent (art. 9(2)(a)), which you give by selecting them. You can withdraw consent at any time by removing these choices in Settings or deleting your account.</p>
+  <p>Some choices you can make, for example selecting a Nikkah, a Sikh ceremony or a particular cultural background, may reveal your religious beliefs or ethnic origin, which are special categories of personal data under GDPR art. 9. These choices are always optional. We use them only to recommend music for your event, never for any other profiling, and never share them for advertising.</p>
+  <p>We process them only with your explicit consent (art. 9(2)(a)). The app asks for it in a separate step before you can choose cultures or a culture-specific event type (Mehendi, Sangeet, Nikkah). If you do not consent, you can still use Mosaic Beats with general song suggestions. We store when you consented or declined, and which version of the request you answered, so that we can document your consent.</p>
+  <p>You can withdraw your consent at any time in <strong>Settings → Legal → Cultural &amp; religious personalisation</strong>. Your cultural choices are then deleted from the app and from our servers, and culture-specific event types are changed to Wedding. Withdrawal does not affect processing that took place before it.</p>
 
   <h2>4. Who we share data with</h2>
   <p>We use the following service providers (data processors or independent services) to run Mosaic Beats:</p>

@@ -1,4 +1,5 @@
 import type { EventType, Song } from "@/constants/data";
+import { SENSITIVE_EVENT_TYPES } from "@/lib/cultural-consent";
 
 export type { EventType };
 
@@ -27,6 +28,17 @@ export type AvoidEntry = { songId: string; note: string; addedAt: string };
 export type RequestEntry = { songId: string; note: string; addedAt: string };
 export type PlaybackMode = "preview_only" | "youtube";
 
+// Record of the user's decision on processing cultural/religious choices (GDPR art. 9).
+export type CulturalDataConsent = {
+  status: "granted" | "declined";
+  decidedAt: string; // ISO timestamp
+  version: number; // CULTURAL_CONSENT_VERSION the user answered
+};
+
+const ALL_EVENT_TYPES: readonly EventType[] = [
+  "wedding", "birthday", "corporate", "party", "mehendi", "sangeet", "nikkah", "sweet16", "graduation",
+];
+
 export type UserPreferences = {
   cultures: string[];
   languages: string[];
@@ -46,6 +58,7 @@ export type UserPreferences = {
   languageMix?: Record<string, number>;
   avoidList?: AvoidEntry[];
   requestLog?: RequestEntry[];
+  culturalDataConsent?: CulturalDataConsent;
 };
 
 export type WeddingSet = {
@@ -247,8 +260,33 @@ function asRequestEntryArray(value: unknown): RequestEntry[] {
     .filter((item) => item.songId.length > 0);
 }
 
+function normalizeCulturalDataConsent(value: unknown): CulturalDataConsent | undefined {
+  const input = asObject<Record<string, unknown>>(value, {});
+  if (input.status !== "granted" && input.status !== "declined") return undefined;
+  return {
+    status: input.status,
+    decidedAt: typeof input.decidedAt === "string" ? input.decidedAt : new Date(0).toISOString(),
+    version: asNumberOr(input.version, 1),
+  };
+}
+
 function normalizePreferences(value: unknown): UserPreferences {
   const input = asObject<Record<string, unknown>>(value, {});
+  const culturalDataConsent = normalizeCulturalDataConsent(input.culturalDataConsent);
+  const normalized = normalizePreferenceFields(input);
+  normalized.culturalDataConsent = culturalDataConsent;
+  // A declined (or withdrawn) consent means no cultural data may be kept, whatever an older
+  // device or a merge sent us.
+  if (culturalDataConsent?.status === "declined") {
+    normalized.cultures = [];
+    if (normalized.eventType && SENSITIVE_EVENT_TYPES.includes(normalized.eventType)) {
+      normalized.eventType = "wedding";
+    }
+  }
+  return normalized;
+}
+
+function normalizePreferenceFields(input: Record<string, unknown>): UserPreferences {
   return {
     cultures: asStringArray(input.cultures),
     languages: asStringArray(input.languages),
@@ -262,13 +300,9 @@ function normalizePreferences(value: unknown): UserPreferences {
       typeof input.onboardingComplete === "boolean"
         ? input.onboardingComplete
         : defaultPreferences.onboardingComplete,
-    eventType:
-      input.eventType === "wedding" ||
-      input.eventType === "birthday" ||
-      input.eventType === "corporate" ||
-      input.eventType === "party"
-        ? input.eventType
-        : "wedding",
+    eventType: ALL_EVENT_TYPES.includes(input.eventType as EventType)
+      ? (input.eventType as EventType)
+      : "wedding",
     weddingDate: typeof input.weddingDate === "string" ? input.weddingDate : undefined,
     coupleNames: typeof input.coupleNames === "string" ? input.coupleNames : undefined,
     themeMode:
@@ -323,9 +357,16 @@ function normalizeUiState(value: unknown): AppUiState {
 export function normalizeProfileState(value: unknown): AppProfileState {
   const input = asObject<Record<string, unknown>>(value, {});
 
+  const preferences = normalizePreferences(input.preferences);
+  const ui = normalizeUiState(input.ui);
+  if (preferences.culturalDataConsent?.status === "declined") {
+    // The AI suggestion cache records the cultures it was computed for.
+    ui.aiSuggestionsMeta = null;
+  }
+
   return {
     schemaVersion: asNumberOr(input.schemaVersion, APP_STATE_VERSION),
-    preferences: normalizePreferences(input.preferences),
+    preferences,
     sets: asSetArray(input.sets),
     likedSongIds: asStringArray(input.likedSongIds),
     alreadyPlayedSongIds: asStringArray(input.alreadyPlayedSongIds),
@@ -333,7 +374,7 @@ export function normalizeProfileState(value: unknown): AppProfileState {
     momentData: asMomentDataRecord(input.momentData),
     favoriteFolders: asFavoriteFolderArray(input.favoriteFolders),
     customSongs: asSongArray(input.customSongs),
-    ui: normalizeUiState(input.ui),
+    ui,
   };
 }
 

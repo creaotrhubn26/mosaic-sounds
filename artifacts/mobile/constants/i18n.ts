@@ -43,6 +43,23 @@ export type Translations = {
     appLanguage: string;
     eventAndStyle: string;
   };
+  consent: {
+    title: string;
+    intro: string;
+    bullets: string[];
+    withdrawNote: string;
+    privacyLink: string;
+    agree: string;
+    decline: string;
+    eventRequiresConsent: string;
+    settingsLabel: string;
+    settingsOn: string;
+    settingsOff: string;
+    withdrawTitle: string;
+    withdrawBody: (eventNames: string, weddingLabel: string) => string;
+    withdrawConfirm: string;
+    cancel: string;
+  };
   common: {
     any: string;
   };
@@ -104,6 +121,28 @@ const en: Translations = {
     cultures: "Cultures",
     appLanguage: "App Language",
     eventAndStyle: "Event & Style",
+  },
+  consent: {
+    title: "Personalise with your traditions?",
+    intro: "To suggest music for your culture and ceremonies, Mosaic Beats needs to save the cultures and event types you choose. These choices can reveal religious beliefs or ethnic origin, which are sensitive personal data under the GDPR.",
+    bullets: [
+      "Used only to recommend music — never for advertising, and never sold.",
+      "Stored on your device and, if you sign in, synced to your account.",
+      "Optional: without consent you can still plan with general song suggestions.",
+    ],
+    withdrawNote: "You can withdraw your consent at any time in Settings. Your cultural choices are then deleted.",
+    privacyLink: "Read the Privacy Policy",
+    agree: "I agree",
+    decline: "Not now",
+    eventRequiresConsent: "This event type is based on cultural or religious traditions, so it needs your consent. Choose another event type, or tap Continue to see the consent request again.",
+    settingsLabel: "Cultural & religious personalisation",
+    settingsOn: "On",
+    settingsOff: "Off",
+    withdrawTitle: "Withdraw consent?",
+    withdrawBody: (eventNames, weddingLabel) =>
+      `Your selected cultures will be deleted, and culture-specific event types (${eventNames}) will be changed to ${weddingLabel}. Your sets are kept.`,
+    withdrawConfirm: "Withdraw",
+    cancel: "Cancel",
   },
   common: {
     any: "Any",
@@ -167,6 +206,28 @@ const nb: Translations = {
     appLanguage: "App-språk",
     eventAndStyle: "Arrangement & stil",
   },
+  consent: {
+    title: "Tilpasse etter dine tradisjoner?",
+    intro: "For å foreslå musikk til din kultur og dine seremonier må Mosaic Beats lagre kulturene og hendelsestypene du velger. Disse valgene kan avsløre religiøs overbevisning eller etnisk opprinnelse, som er sensitive personopplysninger etter GDPR.",
+    bullets: [
+      "Brukes bare til å anbefale musikk – aldri til reklame, og selges aldri.",
+      "Lagres på enheten din og, hvis du logger inn, synkroniseres til kontoen din.",
+      "Frivillig: uten samtykke kan du fortsatt planlegge med generelle sangforslag.",
+    ],
+    withdrawNote: "Du kan når som helst trekke tilbake samtykket i innstillingene. Kulturvalgene dine slettes da.",
+    privacyLink: "Les personvernerklæringen",
+    agree: "Jeg samtykker",
+    decline: "Ikke nå",
+    eventRequiresConsent: "Denne hendelsestypen bygger på kulturelle eller religiøse tradisjoner og krever derfor samtykke. Velg en annen hendelsestype, eller trykk Fortsett for å se samtykkeforespørselen igjen.",
+    settingsLabel: "Kulturell og religiøs tilpasning",
+    settingsOn: "På",
+    settingsOff: "Av",
+    withdrawTitle: "Trekke tilbake samtykket?",
+    withdrawBody: (eventNames, weddingLabel) =>
+      `Kulturene du har valgt slettes, og kulturspesifikke hendelsestyper (${eventNames}) endres til ${weddingLabel}. Settene dine beholdes.`,
+    withdrawConfirm: "Trekk tilbake",
+    cancel: "Avbryt",
+  },
   common: {
     any: "Alle",
   },
@@ -228,6 +289,28 @@ const hi: Translations = {
     cultures: "संस्कृतियाँ",
     appLanguage: "ऐप भाषा",
     eventAndStyle: "इवेंट & शैली",
+  },
+  consent: {
+    title: "अपनी परंपराओं के अनुसार संगीत चुनें?",
+    intro: "आपकी संस्कृति और रस्मों के लिए संगीत सुझाने हेतु Mosaic Beats को आपकी चुनी हुई संस्कृतियाँ और कार्यक्रम के प्रकार सहेजने होंगे। इन विकल्पों से धार्मिक आस्था या जातीय मूल का पता चल सकता है, जो GDPR के तहत संवेदनशील व्यक्तिगत डेटा है।",
+    bullets: [
+      "केवल संगीत सुझाने के लिए उपयोग — कभी विज्ञापन के लिए नहीं, और कभी बेचा नहीं जाता।",
+      "आपके डिवाइस पर सहेजा जाता है और साइन इन करने पर आपके खाते से सिंक होता है।",
+      "वैकल्पिक: सहमति के बिना भी आप सामान्य गीत सुझावों के साथ योजना बना सकते हैं।",
+    ],
+    withdrawNote: "आप सेटिंग्स में कभी भी अपनी सहमति वापस ले सकते हैं। तब आपकी सांस्कृतिक पसंद हटा दी जाएगी।",
+    privacyLink: "गोपनीयता नीति पढ़ें",
+    agree: "मैं सहमत हूँ",
+    decline: "अभी नहीं",
+    eventRequiresConsent: "यह कार्यक्रम प्रकार सांस्कृतिक या धार्मिक परंपराओं पर आधारित है, इसलिए इसके लिए आपकी सहमति आवश्यक है। कोई दूसरा प्रकार चुनें, या सहमति अनुरोध फिर से देखने के लिए \"जारी रखें\" दबाएँ।",
+    settingsLabel: "सांस्कृतिक और धार्मिक वैयक्तिकरण",
+    settingsOn: "चालू",
+    settingsOff: "बंद",
+    withdrawTitle: "सहमति वापस लें?",
+    withdrawBody: (eventNames, weddingLabel) =>
+      `आपकी चुनी हुई संस्कृतियाँ हटा दी जाएँगी, और संस्कृति-विशेष कार्यक्रम (${eventNames}) ${weddingLabel} में बदल दिए जाएँगे। आपके सेट सुरक्षित रहेंगे।`,
+    withdrawConfirm: "वापस लें",
+    cancel: "रद्द करें",
   },
   common: {
     any: "सभी",
@@ -291,6 +374,28 @@ const pa: Translations = {
     appLanguage: "ਐਪ ਭਾਸ਼ਾ",
     eventAndStyle: "ਇਵੈਂਟ & ਸਟਾਈਲ",
   },
+  consent: {
+    title: "ਆਪਣੀਆਂ ਰਵਾਇਤਾਂ ਮੁਤਾਬਕ ਸੰਗੀਤ ਚੁਣੋ?",
+    intro: "ਤੁਹਾਡੇ ਸੱਭਿਆਚਾਰ ਅਤੇ ਰਸਮਾਂ ਲਈ ਸੰਗੀਤ ਸੁਝਾਉਣ ਲਈ Mosaic Beats ਨੂੰ ਤੁਹਾਡੇ ਚੁਣੇ ਹੋਏ ਸੱਭਿਆਚਾਰ ਅਤੇ ਸਮਾਗਮ ਦੀਆਂ ਕਿਸਮਾਂ ਸੰਭਾਲਣੀਆਂ ਪੈਣਗੀਆਂ। ਇਹਨਾਂ ਚੋਣਾਂ ਤੋਂ ਧਾਰਮਿਕ ਵਿਸ਼ਵਾਸ ਜਾਂ ਨਸਲੀ ਮੂਲ ਦਾ ਪਤਾ ਲੱਗ ਸਕਦਾ ਹੈ, ਜੋ GDPR ਅਧੀਨ ਸੰਵੇਦਨਸ਼ੀਲ ਨਿੱਜੀ ਡਾਟਾ ਹੈ।",
+    bullets: [
+      "ਸਿਰਫ਼ ਸੰਗੀਤ ਸੁਝਾਉਣ ਲਈ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ — ਕਦੇ ਇਸ਼ਤਿਹਾਰਾਂ ਲਈ ਨਹੀਂ, ਅਤੇ ਕਦੇ ਵੇਚਿਆ ਨਹੀਂ ਜਾਂਦਾ।",
+      "ਤੁਹਾਡੇ ਡਿਵਾਈਸ 'ਤੇ ਸੰਭਾਲਿਆ ਜਾਂਦਾ ਹੈ ਅਤੇ ਸਾਈਨ ਇਨ ਕਰਨ 'ਤੇ ਤੁਹਾਡੇ ਖਾਤੇ ਨਾਲ ਸਿੰਕ ਹੁੰਦਾ ਹੈ।",
+      "ਵਿਕਲਪਿਕ: ਸਹਿਮਤੀ ਤੋਂ ਬਿਨਾਂ ਵੀ ਤੁਸੀਂ ਆਮ ਗੀਤ ਸੁਝਾਵਾਂ ਨਾਲ ਯੋਜਨਾ ਬਣਾ ਸਕਦੇ ਹੋ।",
+    ],
+    withdrawNote: "ਤੁਸੀਂ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਕਦੇ ਵੀ ਆਪਣੀ ਸਹਿਮਤੀ ਵਾਪਸ ਲੈ ਸਕਦੇ ਹੋ। ਫਿਰ ਤੁਹਾਡੀਆਂ ਸੱਭਿਆਚਾਰਕ ਚੋਣਾਂ ਮਿਟਾ ਦਿੱਤੀਆਂ ਜਾਣਗੀਆਂ।",
+    privacyLink: "ਪਰਦੇਦਾਰੀ ਨੀਤੀ ਪੜ੍ਹੋ",
+    agree: "ਮੈਂ ਸਹਿਮਤ ਹਾਂ",
+    decline: "ਹੁਣੇ ਨਹੀਂ",
+    eventRequiresConsent: "ਇਹ ਸਮਾਗਮ ਸੱਭਿਆਚਾਰਕ ਜਾਂ ਧਾਰਮਿਕ ਰਵਾਇਤਾਂ 'ਤੇ ਆਧਾਰਿਤ ਹੈ, ਇਸ ਲਈ ਇਸ ਵਾਸਤੇ ਤੁਹਾਡੀ ਸਹਿਮਤੀ ਲੋੜੀਂਦੀ ਹੈ। ਕੋਈ ਹੋਰ ਕਿਸਮ ਚੁਣੋ, ਜਾਂ ਸਹਿਮਤੀ ਬੇਨਤੀ ਦੁਬਾਰਾ ਵੇਖਣ ਲਈ \"ਜਾਰੀ ਰੱਖੋ\" ਦਬਾਓ।",
+    settingsLabel: "ਸੱਭਿਆਚਾਰਕ ਅਤੇ ਧਾਰਮਿਕ ਨਿੱਜੀਕਰਨ",
+    settingsOn: "ਚਾਲੂ",
+    settingsOff: "ਬੰਦ",
+    withdrawTitle: "ਸਹਿਮਤੀ ਵਾਪਸ ਲਓ?",
+    withdrawBody: (eventNames, weddingLabel) =>
+      `ਤੁਹਾਡੇ ਚੁਣੇ ਹੋਏ ਸੱਭਿਆਚਾਰ ਮਿਟਾ ਦਿੱਤੇ ਜਾਣਗੇ, ਅਤੇ ਸੱਭਿਆਚਾਰ-ਵਿਸ਼ੇਸ਼ ਸਮਾਗਮ (${eventNames}) ${weddingLabel} ਵਿੱਚ ਬਦਲ ਦਿੱਤੇ ਜਾਣਗੇ। ਤੁਹਾਡੇ ਸੈੱਟ ਰੱਖੇ ਜਾਣਗੇ।`,
+    withdrawConfirm: "ਵਾਪਸ ਲਓ",
+    cancel: "ਰੱਦ ਕਰੋ",
+  },
   common: {
     any: "ਸਭ",
   },
@@ -353,6 +458,28 @@ const ur: Translations = {
     appLanguage: "ایپ زبان",
     eventAndStyle: "ایونٹ & انداز",
   },
+  consent: {
+    title: "اپنی روایات کے مطابق موسیقی منتخب کریں؟",
+    intro: "آپ کی ثقافت اور رسومات کے لیے موسیقی تجویز کرنے کے لیے Mosaic Beats کو آپ کی منتخب کردہ ثقافتیں اور تقریب کی اقسام محفوظ کرنی ہوں گی۔ ان انتخابات سے مذہبی عقائد یا نسلی پس منظر ظاہر ہو سکتا ہے، جو GDPR کے تحت حساس ذاتی ڈیٹا ہے۔",
+    bullets: [
+      "صرف موسیقی تجویز کرنے کے لیے استعمال ہوتا ہے — کبھی اشتہارات کے لیے نہیں، اور کبھی فروخت نہیں کیا جاتا۔",
+      "آپ کے آلے پر محفوظ ہوتا ہے اور سائن اِن کرنے پر آپ کے اکاؤنٹ سے ہم آہنگ ہوتا ہے۔",
+      "اختیاری: رضامندی کے بغیر بھی آپ عمومی گانوں کی تجاویز کے ساتھ منصوبہ بنا سکتے ہیں۔",
+    ],
+    withdrawNote: "آپ ترتیبات میں کسی بھی وقت اپنی رضامندی واپس لے سکتے ہیں۔ اس کے بعد آپ کے ثقافتی انتخابات حذف کر دیے جائیں گے۔",
+    privacyLink: "رازداری کی پالیسی پڑھیں",
+    agree: "میں متفق ہوں",
+    decline: "ابھی نہیں",
+    eventRequiresConsent: "یہ تقریب ثقافتی یا مذہبی روایات پر مبنی ہے، اس لیے اس کے لیے آپ کی رضامندی ضروری ہے۔ کوئی اور قسم منتخب کریں، یا رضامندی کی درخواست دوبارہ دیکھنے کے لیے \"جاری رکھیں\" دبائیں۔",
+    settingsLabel: "ثقافتی اور مذہبی ذاتی ترتیب",
+    settingsOn: "آن",
+    settingsOff: "آف",
+    withdrawTitle: "رضامندی واپس لیں؟",
+    withdrawBody: (eventNames, weddingLabel) =>
+      `آپ کی منتخب کردہ ثقافتیں حذف کر دی جائیں گی، اور ثقافت سے متعلق تقریبات (${eventNames}) کو ${weddingLabel} میں تبدیل کر دیا جائے گا۔ آپ کے سیٹ محفوظ رہیں گے۔`,
+    withdrawConfirm: "واپس لیں",
+    cancel: "منسوخ کریں",
+  },
   common: {
     any: "تمام",
   },
@@ -414,6 +541,28 @@ const ta: Translations = {
     cultures: "கலாசாரங்கள்",
     appLanguage: "செயலி மொழி",
     eventAndStyle: "நிகழ்வு & பாணி",
+  },
+  consent: {
+    title: "உங்கள் மரபுகளுக்கு ஏற்ப இசையைத் தனிப்பயனாக்கவா?",
+    intro: "உங்கள் கலாச்சாரம் மற்றும் சடங்குகளுக்கு இசையைப் பரிந்துரைக்க, நீங்கள் தேர்ந்தெடுக்கும் கலாச்சாரங்களையும் நிகழ்வு வகைகளையும் Mosaic Beats சேமிக்க வேண்டும். இந்தத் தேர்வுகள் மத நம்பிக்கை அல்லது இனப் பின்னணியை வெளிப்படுத்தக்கூடும்; இவை GDPR-இன் கீழ் உணர்திறன் மிக்க தனிப்பட்ட தரவு.",
+    bullets: [
+      "இசையைப் பரிந்துரைக்க மட்டுமே பயன்படுத்தப்படும் — விளம்பரத்திற்கு ஒருபோதும் இல்லை, ஒருபோதும் விற்கப்படாது.",
+      "உங்கள் சாதனத்தில் சேமிக்கப்படும்; நீங்கள் உள்நுழைந்தால் உங்கள் கணக்குடன் ஒத்திசைக்கப்படும்.",
+      "விருப்பத்தேர்வு: ஒப்புதல் இல்லாமலும் பொதுவான பாடல் பரிந்துரைகளுடன் திட்டமிடலாம்.",
+    ],
+    withdrawNote: "அமைப்புகளில் எப்போது வேண்டுமானாலும் உங்கள் ஒப்புதலைத் திரும்பப் பெறலாம். அப்போது உங்கள் கலாச்சாரத் தேர்வுகள் நீக்கப்படும்.",
+    privacyLink: "தனியுரிமைக் கொள்கையைப் படிக்கவும்",
+    agree: "நான் ஒப்புக்கொள்கிறேன்",
+    decline: "இப்போது வேண்டாம்",
+    eventRequiresConsent: "இந்த நிகழ்வு வகை கலாச்சார அல்லது மத மரபுகளை அடிப்படையாகக் கொண்டது, எனவே உங்கள் ஒப்புதல் தேவை. வேறு நிகழ்வு வகையைத் தேர்ந்தெடுக்கவும், அல்லது ஒப்புதல் கோரிக்கையை மீண்டும் பார்க்க \"தொடர்க\" என்பதை அழுத்தவும்.",
+    settingsLabel: "கலாச்சார மற்றும் மதத் தனிப்பயனாக்கம்",
+    settingsOn: "இயக்கத்தில்",
+    settingsOff: "முடக்கத்தில்",
+    withdrawTitle: "ஒப்புதலைத் திரும்பப் பெறவா?",
+    withdrawBody: (eventNames, weddingLabel) =>
+      `நீங்கள் தேர்ந்தெடுத்த கலாச்சாரங்கள் நீக்கப்படும், கலாச்சாரம் சார்ந்த நிகழ்வுகள் (${eventNames}) ${weddingLabel} ஆக மாற்றப்படும். உங்கள் செட்கள் வைக்கப்படும்.`,
+    withdrawConfirm: "திரும்பப் பெறு",
+    cancel: "ரத்து செய்",
   },
   common: {
     any: "அனைத்தும்",

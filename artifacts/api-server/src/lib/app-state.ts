@@ -39,6 +39,32 @@ export type AppState = {
   };
 };
 
+// Cultural/religious consent (GDPR art. 9). Keep SENSITIVE_EVENT_TYPES in sync with
+// artifacts/mobile/lib/cultural-consent.ts.
+const SENSITIVE_EVENT_TYPES = new Set(["mehendi", "sangeet", "nikkah"]);
+
+type CulturalDataConsent = { status: "granted" | "declined"; decidedAt: string; version: number };
+
+function normalizeCulturalDataConsent(value: unknown): CulturalDataConsent | undefined {
+  const input = asObject(value);
+  if (input.status !== "granted" && input.status !== "declined") return undefined;
+  return {
+    status: input.status,
+    decidedAt: typeof input.decidedAt === "string" ? input.decidedAt : new Date(0).toISOString(),
+    version: typeof input.version === "number" && Number.isFinite(input.version) ? input.version : 1,
+  };
+}
+
+// When two states are merged, the most recent consent decision wins.
+function latestConsent(
+  a: CulturalDataConsent | undefined,
+  b: CulturalDataConsent | undefined,
+): CulturalDataConsent | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return Date.parse(b.decidedAt) >= Date.parse(a.decidedAt) ? b : a;
+}
+
 function asObject(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -307,13 +333,20 @@ export function normalizeAppState(input: unknown): AppState {
   const data = asObject(input);
   const preferences = asObject(data.preferences);
   const ui = asObject(data.ui);
+  const culturalDataConsent = normalizeCulturalDataConsent(preferences.culturalDataConsent);
+  // A declined/withdrawn consent means no cultural data may be stored, whatever a client sent.
+  const consentDeclined = culturalDataConsent?.status === "declined";
 
   return {
     schemaVersion: asNumber(data.schemaVersion, APP_STATE_VERSION),
     preferences: {
       ...defaults.preferences,
       ...preferences,
-      cultures: asStringArray(preferences.cultures),
+      ...(culturalDataConsent ? { culturalDataConsent } : {}),
+      ...(consentDeclined && typeof preferences.eventType === "string" && SENSITIVE_EVENT_TYPES.has(preferences.eventType)
+        ? { eventType: "wedding" }
+        : {}),
+      cultures: consentDeclined ? [] : asStringArray(preferences.cultures),
       languages: asStringArray(preferences.languages),
       vibe: asNumber(preferences.vibe, defaults.preferences.vibe),
       energy: asNumber(preferences.energy, defaults.preferences.energy),
@@ -338,8 +371,9 @@ export function normalizeAppState(input: unknown): AppState {
     ui: {
       onboardingDraftStep: asNullableNumber(ui.onboardingDraftStep),
       searchHistory: asStringArray(ui.searchHistory).slice(0, SEARCH_HISTORY_LIMIT),
+      // The AI suggestion cache records the cultures it was computed for.
       aiSuggestionsMeta:
-        ui.aiSuggestionsMeta && typeof ui.aiSuggestionsMeta === "object"
+        !consentDeclined && ui.aiSuggestionsMeta && typeof ui.aiSuggestionsMeta === "object"
           ? asObject(ui.aiSuggestionsMeta)
           : null,
     },
@@ -383,6 +417,10 @@ export function mergeAppStates(baseInput: unknown, incomingInput: unknown): AppS
     preferences: {
       ...base.preferences,
       ...incoming.preferences,
+      culturalDataConsent: latestConsent(
+        normalizeCulturalDataConsent(base.preferences.culturalDataConsent),
+        normalizeCulturalDataConsent(incoming.preferences.culturalDataConsent),
+      ),
       cultures: uniqueStrings([...base.preferences.cultures, ...incoming.preferences.cultures]),
       languages: uniqueStrings([...base.preferences.languages, ...incoming.preferences.languages]),
       vibe: chooseScalarPreference(base.preferences.vibe, incoming.preferences.vibe, defaults.preferences.vibe),

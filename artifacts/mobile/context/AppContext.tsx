@@ -3,6 +3,7 @@ import { useAuth, useOAuth, useUser } from "@clerk/clerk-expo";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { SONG_DATABASE, getRecommendations } from "@/constants/data";
 import type { Song } from "@/constants/data";
+import { buildConsentRecord, withoutCulturalData } from "@/lib/cultural-consent";
 import {
   deleteAccountOnServer,
   fetchRemoteProfileState,
@@ -67,6 +68,8 @@ type AppContextType = {
   getToken: GetToken;
   preferences: UserPreferences;
   setPreferences: (prefs: Partial<UserPreferences>) => Promise<void>;
+  // Records the GDPR art. 9 consent decision; declining also deletes all cultural data.
+  setCulturalDataConsent: (granted: boolean) => Promise<void>;
 
   sets: WeddingSet[];
   createSet: (name: string, moment: string, songs: Song[]) => WeddingSet;
@@ -1000,6 +1003,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [applyProfileState, persistNow],
   );
 
+  const setCulturalDataConsent = useCallback(
+    async (granted: boolean) => {
+      const current = appStateRef.current;
+      const nextState = buildNextProfileState(current, {
+        preferences: {
+          ...current.preferences,
+          ...(granted ? {} : withoutCulturalData(current.preferences)),
+          culturalDataConsent: buildConsentRecord(granted),
+        },
+        ...(granted ? {} : { ui: { ...current.ui, aiSuggestionsMeta: null } }),
+      });
+      applyProfileState(nextState);
+      await persistNow(nextState);
+    },
+    [applyProfileState, persistNow],
+  );
+
   const clearOnboardingDraftStep = useCallback(async () => {
     const nextState = buildNextProfileState(appStateRef.current, {
       ui: { ...appStateRef.current.ui, onboardingDraftStep: null },
@@ -1153,6 +1173,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         getToken,
         preferences,
         setPreferences,
+        setCulturalDataConsent,
         sets,
         createSet,
         updateSet,

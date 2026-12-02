@@ -29,6 +29,7 @@ TextInputWithDefaults.defaultProps.maxFontSizeMultiplier = 1.8;
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { CulturalConsentGate } from "@/components/CulturalConsent";
 import { MiniPlayer } from "@/components/MiniPlayer";
 import { TutorialOverlay } from "@/components/TutorialOverlay";
 import { AppProvider } from "@/context/AppContext";
@@ -131,6 +132,7 @@ export default function RootLayout() {
                       <RootLayoutNav />
                       <MiniPlayer />
                       <TutorialOverlay />
+                      <CulturalConsentGate />
                     </PlaybackProvider>
                   </ThemeProvider>
                 </SubscriptionProvider>

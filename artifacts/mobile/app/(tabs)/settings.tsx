@@ -24,6 +24,8 @@ import type { EventType } from "@/constants/data";
 import { getT } from "@/constants/i18n";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { CulturalConsentModal } from "@/components/CulturalConsent";
+import { hasCulturalConsent, isSensitiveEventType, SENSITIVE_EVENT_TYPES } from "@/lib/cultural-consent";
 import { getPrivacyPolicyUrl, getTermsUrl, openLegalPage } from "@/lib/legal";
 import type { PlaybackMode } from "@/lib/profile-state";
 import { useSubscription } from "@/lib/revenuecat";
@@ -232,6 +234,7 @@ export default function SettingsScreen() {
     deleteAccount,
     preferences,
     setPreferences,
+    setCulturalDataConsent,
     sets,
     likedSongIds,
     alreadyPlayedSongIds,
@@ -250,6 +253,57 @@ export default function SettingsScreen() {
   const [showWebSignOutConfirm, setShowWebSignOutConfirm] = useState(false);
   const signOutMessage = "Keep a local snapshot on this device and disconnect your Google account?";
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+
+  // Cultural/religious consent (GDPR art. 9): granted from a modal, withdrawn from a switch.
+  const consentGranted = hasCulturalConsent(preferences);
+  const [consentModalVisible, setConsentModalVisible] = useState(false);
+  const [pendingEventType, setPendingEventType] = useState<EventType | null>(null);
+  const [consentBusy, setConsentBusy] = useState(false);
+
+  const handleEventTypePress = (eventTypeId: EventType) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (isSensitiveEventType(eventTypeId) && !consentGranted) {
+      setPendingEventType(eventTypeId);
+      setConsentModalVisible(true);
+      return;
+    }
+    void setPreferences({ eventType: eventTypeId });
+  };
+
+  const handleConsentModalDecision = async (granted: boolean) => {
+    setConsentBusy(true);
+    try {
+      if (granted) {
+        await setCulturalDataConsent(true);
+        if (pendingEventType) await setPreferences({ eventType: pendingEventType });
+      } else if (!preferences.culturalDataConsent) {
+        // Only record a refusal; there is nothing to delete for someone who never consented.
+        await setCulturalDataConsent(false);
+      }
+    } finally {
+      setConsentBusy(false);
+      setConsentModalVisible(false);
+      setPendingEventType(null);
+    }
+  };
+
+  const handleConsentSwitch = (enabled: boolean) => {
+    if (enabled) {
+      setConsentModalVisible(true);
+      return;
+    }
+    const consentT = t.consent;
+    const sensitiveLabels = SENSITIVE_EVENT_TYPES.map((id) => t.events[id]?.label ?? id).join(", ");
+    const body = consentT.withdrawBody(sensitiveLabels, t.events.wedding?.label ?? "Wedding");
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      if (window.confirm(`${consentT.withdrawTitle}\n\n${body}`)) void setCulturalDataConsent(false);
+      return;
+    }
+    Alert.alert(consentT.withdrawTitle, body, [
+      { text: consentT.cancel, style: "cancel" },
+      { text: consentT.withdrawConfirm, style: "destructive", onPress: () => { void setCulturalDataConsent(false); } },
+    ]);
+  };
   const deleteAccountMessage =
     "This permanently deletes your Mosaic Beats account, your synced sets, preferences and notes, and disconnects YouTube. This cannot be undone.\n\nDeleting your account does not cancel an App Store or Google Play subscription — cancel that in your store account settings.";
 
@@ -548,7 +602,7 @@ export default function SettingsScreen() {
                   return (
                     <Pressable
                       key={ev.id}
-                      onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setPreferences({ eventType: ev.id }); }}
+                      onPress={() => handleEventTypePress(ev.id)}
                       style={[styles.eventTypeChip, active && styles.eventTypeChipActive]}
                     >
                       <Text style={[styles.eventTypeChipText, active && styles.eventTypeChipTextActive]}>
@@ -813,6 +867,23 @@ export default function SettingsScreen() {
               <Text style={styles.legalRowText}>Terms of Use</Text>
               <Feather name="external-link" size={14} color={theme.muted} />
             </Pressable>
+            <View style={styles.divider} />
+            <View style={styles.legalRow}>
+              <Feather name="users" size={16} color={theme.textSecondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.legalRowText}>{t.consent.settingsLabel}</Text>
+                <Text style={styles.legalRowHint}>
+                  {consentGranted ? t.consent.settingsOn : t.consent.settingsOff}
+                </Text>
+              </View>
+              <Switch
+                value={consentGranted}
+                onValueChange={handleConsentSwitch}
+                trackColor={{ false: theme.border, true: theme.accent }}
+                thumbColor={theme.text}
+                accessibilityLabel={t.consent.settingsLabel}
+              />
+            </View>
           </View>
         </View>
 
@@ -845,6 +916,13 @@ export default function SettingsScreen() {
           <Text style={styles.resetText}>Reset & Redo Onboarding</Text>
         </Pressable>
       </ScrollView>
+
+      <CulturalConsentModal
+        visible={consentModalVisible}
+        busy={consentBusy}
+        onAgree={() => { void handleConsentModalDecision(true); }}
+        onDecline={() => { void handleConsentModalDecision(false); }}
+      />
 
       {Platform.OS === "web" ? (
         <Modal animationType="fade" transparent visible={showWebSignOutConfirm} onRequestClose={() => setShowWebSignOutConfirm(false)}>
@@ -1047,6 +1125,7 @@ function makeStyles(t: AppTheme) {
     deleteAccountButtonText: { color: t.accent, fontFamily: "Poppins_500Medium", fontSize: 13 },
     legalRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
     legalRowText: { flex: 1, color: t.text, fontFamily: "Poppins_500Medium", fontSize: 14 },
+    legalRowHint: { color: t.muted, fontFamily: "Poppins_400Regular", fontSize: 12 },
     cardInner: { paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
     cardLabel: { color: t.text, fontFamily: "Poppins_500Medium", fontSize: 14 },
     divider: { height: 1, backgroundColor: t.border, marginHorizontal: 16 },
