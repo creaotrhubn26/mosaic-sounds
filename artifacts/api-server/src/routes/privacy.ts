@@ -141,7 +141,7 @@ function privacyPolicyHtml(): string {
   <p>We use the following service providers (data processors or independent services) to run Mosaic Beats:</p>
   <ul>
     <li><strong>Clerk</strong> (USA) — sign-in and account management.</li>
-    <li><strong>Vercel</strong> (USA) and our PostgreSQL database provider — hosting of our server and storage of synced data.</li>
+    <li><strong>Netlify</strong> (USA) and our PostgreSQL database provider — hosting of our website and server, and storage of synced data.</li>
     <li><strong>OpenAI</strong> (USA), via our AI infrastructure provider — AI moment suggestions. We send only your selected cultures, languages and the list of event moments; no names, email addresses or other identifiers.</li>
     <li><strong>RevenueCat</strong> (USA) — in-app purchase management. See the <a href="https://www.revenuecat.com/privacy">RevenueCat Privacy Policy</a>.</li>
     <li><strong>Expo</strong> (USA) — delivery of push notifications.</li>
