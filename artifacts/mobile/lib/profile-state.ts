@@ -35,6 +35,9 @@ export type CulturalDataConsent = {
   version: number; // CULTURAL_CONSENT_VERSION the user answered
 };
 
+type AppLanguage = NonNullable<UserPreferences["appLanguage"]>;
+const APP_LANGUAGES: readonly AppLanguage[] = ["en", "nb", "hi", "pa", "ur", "ta"];
+
 const ALL_EVENT_TYPES: readonly EventType[] = [
   "wedding", "birthday", "corporate", "party", "mehendi", "sangeet", "nikkah", "sweet16", "graduation",
 ];
@@ -325,10 +328,9 @@ function normalizePreferenceFields(input: Record<string, unknown>): UserPreferen
           ? ("preview_only" as const) // legacy value migrated
           : defaultPreferences.playbackMode,
     languageMix: asObject<Record<string, number>>(input.languageMix, {}),
-    appLanguage:
-      input.appLanguage === "en" || input.appLanguage === "nb"
-        ? input.appLanguage
-        : "en",
+    appLanguage: APP_LANGUAGES.includes(input.appLanguage as AppLanguage)
+      ? (input.appLanguage as AppLanguage)
+      : "en",
     avoidList: asAvoidEntryArray(input.avoidList),
     requestLog: asRequestEntryArray(input.requestLog),
   };

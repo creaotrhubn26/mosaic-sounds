@@ -20,7 +20,9 @@ export function MiniPlayer() {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
-  const segments = useSegments();
+  // Typed routes narrow useSegments() to the current route's tuple; this component renders
+  // on every route, so read the segments as plain strings.
+  const segments = useSegments() as string[];
   const {
     currentSong,
     currentArtworkUrl,
@@ -33,6 +35,9 @@ export function MiniPlayer() {
     resumePlayback,
     stopPlayback,
   } = usePlayback();
+  // Called before any early return: hooks must run on every render, or React throws
+  // "Rendered more hooks than during the previous render" when playback starts.
+  const albumArtUri = useAlbumArt(currentSong?.artist ?? "", currentSong?.title ?? "");
 
   if (!currentSong || status === "idle") {
     return null;
@@ -45,7 +50,6 @@ export function MiniPlayer() {
   }
 
   const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;
-  const albumArtUri = useAlbumArt(currentSong.artist, currentSong.title);
   const artworkUri =
     currentArtworkUrl ||
     albumArtUri ||
