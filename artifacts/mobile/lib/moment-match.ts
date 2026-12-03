@@ -274,7 +274,7 @@ function buildReasons(args: {
 
   if (args.hintScore >= 100) reasons.push(tr("already tagged for this moment"));
   if (args.tagScore >= 55 && normalizedTags.length > 0) {
-    reasons.push(tr("{tags} fit", { tags: normalizedTags.slice(0, 2).join(" + ") }));
+    reasons.push(tr("{tags} fit", { tags: normalizedTags.slice(0, 2).map((tag) => tr(tag.replace(/-/g, " "))).join(" + ") }));
   }
   if (args.languageScore >= 55 && normalizedLanguages.length > 0) {
     reasons.push(tr("{language} language match", { language: displayTagName(normalizedLanguages[0], "language", tr) }));

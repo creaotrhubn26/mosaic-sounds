@@ -200,7 +200,7 @@ function buildReasons(args: {
   if (args.similarSongCount >= 2) reasons.push(tr("matches {count} songs already here", { count: args.similarSongCount }));
   else if (args.topSongSimilarity >= 68) reasons.push(tr("closest musical fit"));
   if (args.tagScore >= 58 && normalizedTags.length > 0) {
-    reasons.push(tr("{tags} vibe fits", { tags: normalizedTags.slice(0, 2).join(" + ") }));
+    reasons.push(tr("{tags} vibe fits", { tags: normalizedTags.slice(0, 2).map((tag) => tr(tag.replace(/-/g, " "))).join(" + ") }));
   }
   if (args.languageScore >= 58 && normalizedLanguages.length > 0) {
     reasons.push(tr("{language} language mix", { language: displayTagName(normalizedLanguages[0], "language", tr) }));
