@@ -1,4 +1,5 @@
 import { CULTURES, SONG_DATABASE, type Song, type WeddingMoment } from "@/constants/data";
+import { msg } from "@/constants/ui-strings";
 import { resolveApiBaseUrl } from "@/lib/app-profile-api";
 import type { AIPicks, UserPreferences } from "@/lib/profile-state";
 
@@ -101,7 +102,7 @@ export function localSongPicks(request: AIPicksRequest): CultureSongPicks[] {
         .map((s) => songsById.get(s.id))
         .filter((s): s is Song => Boolean(s))
         // Template filled and translated where it is shown.
-        .map((song) => ({ song, momentId: song.moments[0] ?? null, reason: "Top {culture} match for your style" })),
+        .map((song) => ({ song, momentId: song.moments[0] ?? null, reason: msg("Top {culture} match for your style") })),
     };
   });
 }

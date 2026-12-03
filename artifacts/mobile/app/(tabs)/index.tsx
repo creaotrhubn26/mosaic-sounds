@@ -30,7 +30,8 @@ import {
   type CultureSongPicks,
 } from "@/lib/ai-picks";
 import { hasCulturalConsent } from "@/lib/cultural-consent";
-import { makeTr } from "@/constants/ui-strings";
+import { makeTr, msg } from "@/constants/ui-strings";
+import { useAppLocale, useTr } from "@/hooks/useTr";
 import type { AIPicks } from "@/lib/profile-state";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { FeatureSpotlight } from "@/components/ui/FeatureSpotlight";
@@ -42,6 +43,8 @@ import { ConfettiOverlay } from "@/components/ConfettiOverlay";
 
 function EventCountdown({ dateStr, headlineLabel }: { dateStr: string; headlineLabel?: string }) {
   const theme = useTheme();
+  const tr = useTr();
+  const locale = useAppLocale();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const days = useMemo(() => {
     const event = new Date(dateStr);
@@ -54,7 +57,7 @@ function EventCountdown({ dateStr, headlineLabel }: { dateStr: string; headlineL
   if (days < 0) return null;
 
   const urgency = days === 0 ? theme.accent : days <= 7 ? theme.accent : days <= 30 ? theme.gold : theme.textSecondary;
-  const daysLabel = days === 0 ? "Today is the day!" : days === 1 ? "Tomorrow!" : `${days} days to go`;
+  const daysLabel = days === 0 ? tr("Today is the day!") : days === 1 ? tr("Tomorrow!") : tr("{days} days to go", { days });
   const headline = headlineLabel ? `${headlineLabel} · ${daysLabel}` : daysLabel;
 
   return (
@@ -68,7 +71,7 @@ function EventCountdown({ dateStr, headlineLabel }: { dateStr: string; headlineL
       <View style={styles.countdownText}>
         <Text style={[styles.countdownDays, { color: urgency }]} numberOfLines={1}>{headline}</Text>
         <Text style={styles.countdownSub}>
-          {new Date(dateStr).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+          {new Date(dateStr).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })}
         </Text>
       </View>
       <Pressable onPress={() => router.push("/(tabs)/settings")} style={styles.countdownEdit}>
@@ -86,16 +89,21 @@ type MomentGridItem =
 function TodaysPickBanner() {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
-  const { todaysPick, toggleLike, isLiked } = useApp();
+  const tr = useTr();
+  const { todaysPick, toggleLike, isLiked, preferences } = useApp();
   if (!todaysPick) return null;
   const liked = isLiked(todaysPick.id);
+  const pickMomentId = todaysPick.moments[0];
+  const pickMoment = pickMomentId
+    ? getMomentsForEventType(preferences.eventType).find((m) => m.id === pickMomentId) ?? WEDDING_MOMENTS.find((m) => m.id === pickMomentId)
+    : undefined;
 
   return (
     <View style={styles.todaysPickCard}>
       <View style={styles.todaysPickHeader}>
         <View style={styles.todaysPickBadge}>
           <MaterialIcons name="auto-awesome" size={11} color={theme.gold} />
-          <Text style={styles.todaysPickBadgeText}>Today's Pick</Text>
+          <Text style={styles.todaysPickBadgeText}>{tr("Today's Pick")}</Text>
         </View>
         <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); toggleLike(todaysPick.id); }} activeOpacity={0.7}>
           <Feather name="heart" size={18} color={liked ? theme.accent : theme.muted} />
@@ -106,7 +114,7 @@ function TodaysPickBanner() {
       <View style={styles.todaysPickFooter}>
         {todaysPick.bpmRange && (
           <View style={styles.todaysPickBpm}>
-            <Text style={styles.todaysPickBpmText}>{todaysPick.bpmRange.split("-")[0]} BPM</Text>
+            <Text style={styles.todaysPickBpmText}>{tr("{bpm} BPM", { bpm: todaysPick.bpmRange.split("-")[0] })}</Text>
           </View>
         )}
         <View style={styles.todaysPickEnergy}>
@@ -114,7 +122,7 @@ function TodaysPickBanner() {
           <Text style={styles.todaysPickEnergyText}>{todaysPick.energyScore}</Text>
         </View>
         <Text style={styles.todaysPickMoment} numberOfLines={1}>
-          {todaysPick.moments[0]?.replace(/_/g, " ")}
+          {pickMoment ? tr(pickMoment.label) : pickMomentId?.replace(/_/g, " ")}
         </Text>
       </View>
     </View>
@@ -124,24 +132,25 @@ function TodaysPickBanner() {
 function PlanningStatusBanner({ plannedCount, totalCount, eventType }: { plannedCount: number; totalCount: number; eventType?: string }) {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
+  const tr = useTr();
   const pct = totalCount > 0 ? plannedCount / totalCount : 0;
   const allDone = plannedCount === totalCount && totalCount > 0;
-  const doneText = eventType === "birthday" ? "All moments planned! Birthday ready 🎂"
-    : eventType === "corporate" ? "All moments planned! Event ready 🎉"
-    : eventType === "party" ? "All moments planned! Party ready 🎉"
-    : "All moments planned! You're wedding-ready";
-  const msg = allDone
+  const doneText = eventType === "birthday" ? tr("All moments planned! Birthday ready 🎂")
+    : eventType === "corporate" ? tr("All moments planned! Event ready 🎉")
+    : eventType === "party" ? tr("All moments planned! Party ready 🎉")
+    : tr("All moments planned! You're wedding-ready");
+  const statusText = allDone
     ? doneText
     : plannedCount === 0
-    ? "Start by selecting a moment below"
-    : `${plannedCount} of ${totalCount} moments have music`;
+    ? tr("Start by selecting a moment below")
+    : tr("{planned} of {total} moments have music", { planned: plannedCount, total: totalCount });
 
   return (
     <View style={styles.statusBanner}>
       <View style={styles.statusBar}>
         <View style={[styles.statusFill, { width: `${Math.round(pct * 100)}%` as any }]} />
       </View>
-      <Text style={styles.statusText}>{msg}</Text>
+      <Text style={styles.statusText}>{statusText}</Text>
     </View>
   );
 }
@@ -156,6 +165,7 @@ function MomentDetailPane({
   moments: WeddingMoment[];
 }) {
   const theme = useTheme();
+  const tr = useTr();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const moment = moments.find((m) => m.id === momentId);
   if (!moment) return null;
@@ -170,16 +180,16 @@ function MomentDetailPane({
         <View style={styles.detailIconWrap}>
           <Feather name={moment.featherIcon as any} size={28} color={theme.gold} />
         </View>
-        <Text style={styles.detailTitle}>{moment.label}</Text>
-        <Text style={styles.detailSub}>{moment.subtitle}</Text>
+        <Text style={styles.detailTitle}>{tr(moment.label)}</Text>
+        <Text style={styles.detailSub}>{tr(moment.subtitle)}</Text>
       </View>
       {moment.description ? (
-        <Text style={styles.detailDesc}>{moment.description}</Text>
+        <Text style={styles.detailDesc}>{tr(moment.description)}</Text>
       ) : null}
       <View style={styles.detailSetsLabel}>
         <Feather name="list" size={13} color={theme.muted} />
         <Text style={styles.detailSetsTitleText}>
-          {momentSets.length === 0 ? "No sets yet" : `${momentSets.length} Set${momentSets.length !== 1 ? "s" : ""}`}
+          {momentSets.length === 0 ? tr("No sets yet") : momentSets.length === 1 ? tr("1 Set") : tr("{count} Sets", { count: momentSets.length })}
         </Text>
       </View>
       {momentSets.map((set) => (
@@ -191,7 +201,7 @@ function MomentDetailPane({
           <View style={[styles.detailSetStripe, { backgroundColor: set.color ?? theme.accent }]} />
           <View style={styles.detailSetInfo}>
             <Text style={styles.detailSetName}>{set.name}</Text>
-            <Text style={styles.detailSetMeta}>{set.songs.length} songs</Text>
+            <Text style={styles.detailSetMeta}>{set.songs.length === 1 ? tr("1 song") : tr("{count} songs", { count: set.songs.length })}</Text>
           </View>
           <Feather name="chevron-right" size={16} color={theme.muted} />
         </Pressable>
@@ -200,7 +210,7 @@ function MomentDetailPane({
         onPress={() => router.push({ pathname: "/moment/[id]", params: { id: momentId } })}
         style={styles.detailOpenBtn}
       >
-        <Text style={styles.detailOpenBtnText}>Open Full View</Text>
+        <Text style={styles.detailOpenBtnText}>{tr("Open Full View")}</Text>
         <Feather name="external-link" size={14} color={theme.accent} />
       </Pressable>
     </ScrollView>
@@ -208,6 +218,14 @@ function MomentDetailPane({
 }
 
 type AISuggestion = { score: number; tag: "Essential" | "Recommended" | "Optional" | "Skip"; reason: string; culture?: string };
+
+// Shown with tr(); the tag values themselves are data (also returned by the AI endpoint).
+const AI_TAG_LABELS: Record<AISuggestion["tag"], string> = {
+  Essential: msg("Essential"),
+  Recommended: msg("Recommended"),
+  Optional: msg("Optional"),
+  Skip: msg("Skip"),
+};
 
 const MOMENT_CULTURE_MATRIX: Record<string, Partial<Record<string, number>>> = {
   baraat:         { punjabi: 10, sikh: 10, north_indian: 9, hindi: 8, south_asian: 7, pakistani: 8, muslim: 7, indian: 9 },
@@ -265,9 +283,9 @@ function computeAISuggestions(cultures: string[], moments: WeddingMoment[] = WED
     }
     if (score === 0) score = (matrix["universal"] as number | undefined) ?? 3;
     const tag: AISuggestion["tag"] = score >= 9 ? "Essential" : score >= 7 ? "Recommended" : score >= 4 ? "Optional" : "Skip";
-    const cultureDisplay = matchedCulture ? matchedCulture.replace(/_/g, " ") : "multicultural";
+    const cultureDisplay = matchedCulture ? cultureLabel(matchedCulture) : msg("multicultural");
     // Template + culture; translated where it is shown (tr(reason, { culture })).
-    const reason = tag === "Essential" ? "Central to {culture} weddings" : tag === "Recommended" ? "Popular for {culture} celebrations" : tag === "Optional" ? "Sometimes included in mixed weddings" : "Typically not part of your traditions";
+    const reason = tag === "Essential" ? msg("Central to {culture} weddings") : tag === "Recommended" ? msg("Popular for {culture} celebrations") : tag === "Optional" ? msg("Sometimes included in mixed weddings") : msg("Typically not part of your traditions");
     result[moment.id] = { score, tag, reason, culture: cultureDisplay };
   }
   return result;
@@ -431,7 +449,7 @@ export default function MomentsScreen() {
           style={styles.addMomentCard}
         >
           <Feather name="plus" size={28} color={theme.border} />
-          <Text style={styles.addMomentText}>Add Moment</Text>
+          <Text style={styles.addMomentText}>{tr("Add Moment")}</Text>
         </Pressable>
       ) : (
         <MomentCard
@@ -525,7 +543,7 @@ export default function MomentsScreen() {
         {!preferences.weddingDate && (
           <Pressable style={styles.setDateBanner} onPress={() => router.push("/(tabs)/settings")}>
             <Feather name="calendar" size={15} color={theme.gold} />
-            <Text style={styles.setDateText}>Set your event date for a countdown</Text>
+            <Text style={styles.setDateText}>{tr("Set your event date for a countdown")}</Text>
             <Feather name="chevron-right" size={15} color={theme.muted} />
           </Pressable>
         )}
@@ -541,7 +559,7 @@ export default function MomentsScreen() {
             onPress={() => { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); setShowConfetti(true); setTimeout(() => setShowConfetti(false), 3000); }}
             style={styles.confettiBtn}
           >
-            <Text style={styles.confettiBtnText}>All done! Tap to celebrate</Text>
+            <Text style={styles.confettiBtnText}>{tr("All done! Tap to celebrate")}</Text>
           </Pressable>
         )}
 
@@ -553,10 +571,12 @@ export default function MomentsScreen() {
               <View style={styles.collapsedNotice}>
                 <Feather name="eye-off" size={13} color={theme.muted} />
                 <Text style={styles.collapsedNoticeText}>
-                  {culturallyFilteredMoments.length - plannedCount} unplanned moment{culturallyFilteredMoments.length - plannedCount !== 1 ? "s" : ""} hidden
+                  {culturallyFilteredMoments.length - plannedCount === 1
+                    ? tr("1 unplanned moment hidden")
+                    : tr("{count} unplanned moments hidden", { count: culturallyFilteredMoments.length - plannedCount })}
                 </Text>
                 <Pressable onPress={() => setCollapseUnplanned(false)}>
-                  <Text style={styles.collapsedShowAll}>Show all</Text>
+                  <Text style={styles.collapsedShowAll}>{tr("Show all")}</Text>
                 </Pressable>
               </View>
             )}
@@ -568,9 +588,9 @@ export default function MomentsScreen() {
         recentSets.length > 0 ? (
           <View style={styles.recentSection}>
             <View style={styles.recentHeader}>
-              <Text style={styles.recentTitle}>Recent Sets</Text>
+              <Text style={styles.recentTitle}>{tr("Recent Sets")}</Text>
               <Pressable onPress={() => router.push("/(tabs)/my-sets")}>
-                <Text style={styles.recentSeeAll}>See all</Text>
+                <Text style={styles.recentSeeAll}>{tr("See all")}</Text>
               </Pressable>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentScroll}>
@@ -584,7 +604,7 @@ export default function MomentsScreen() {
                     style={[styles.recentSetCard, { borderLeftColor: borderColor }]}
                   >
                     <Text style={styles.recentSetName} numberOfLines={1}>{set.name}</Text>
-                    <Text style={styles.recentSetMeta}>{moment?.label ?? set.moment} · {set.songs.length} songs</Text>
+                    <Text style={styles.recentSetMeta}>{moment ? tr(moment.label) : set.moment} · {set.songs.length === 1 ? tr("1 song") : tr("{count} songs", { count: set.songs.length })}</Text>
                   </Pressable>
                 );
               })}
@@ -605,8 +625,8 @@ export default function MomentsScreen() {
       <FeatureSpotlight
         featureKey="home-intro"
         icon="grid"
-        title="Every card is a moment"
-        body="Tap any moment — first dance, baraat, cocktail hour — to start building its playlist. Sets you build here flow automatically to your DJ when you share."
+        title={tr("Every card is a moment")}
+        body={tr("Tap any moment — first dance, baraat, cocktail hour — to start building its playlist. Sets you build here flow automatically to your DJ when you share.")}
       />
       <LinearGradient
         colors={[`${theme.accent}18`, "transparent"]}
@@ -632,7 +652,7 @@ export default function MomentsScreen() {
               <Text style={styles.aiModalTitle}>{tr("AI Moment Picks")}</Text>
               <Text style={styles.aiModalSub}>
                 {(preferences.cultures ?? []).length > 0
-                  ? tr("Based on your cultures: {cultures}", { cultures: (preferences.cultures ?? []).map(cultureLabel).join(", ") })
+                  ? tr("Based on your cultures: {cultures}", { cultures: (preferences.cultures ?? []).map((id) => tr(cultureLabel(id))).join(", ") })
                   : tr("Add your cultures in Settings for personalised picks")}
               </Text>
               {aiSource !== "local" && (
@@ -672,12 +692,12 @@ export default function MomentsScreen() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                          <Text style={styles.aiMomentLabel} numberOfLines={1}>{moment.label}</Text>
+                          <Text style={styles.aiMomentLabel} numberOfLines={1}>{tr(moment.label)}</Text>
                           <View style={[styles.aiTag, { backgroundColor: `${tc}18`, borderColor: `${tc}35` }]}>
-                            <Text style={[styles.aiTagText, { color: tc }]}>{tr(s.tag)}</Text>
+                            <Text style={[styles.aiTagText, { color: tc }]}>{tr(AI_TAG_LABELS[s.tag] ?? s.tag)}</Text>
                           </View>
                         </View>
-                        <Text style={styles.aiMomentReason} numberOfLines={2}>{s.culture ? tr(s.reason, { culture: s.culture }) : s.reason}</Text>
+                        <Text style={styles.aiMomentReason} numberOfLines={2}>{s.culture ? tr(s.reason, { culture: tr(s.culture) }) : s.reason}</Text>
                       </View>
                       <Feather name="chevron-right" size={14} color={theme.muted} />
                     </Pressable>
@@ -688,7 +708,7 @@ export default function MomentsScreen() {
                   <Text style={styles.aiSectionTitle}>{tr("Song picks by culture")}</Text>
                   {cultureSongPicks.filter((g) => g.picks.length > 0).map((group) => (
                     <View key={group.cultureId} style={styles.aiCultureGroup}>
-                      <Text style={styles.aiCultureLabel}>{group.cultureLabel}</Text>
+                      <Text style={styles.aiCultureLabel}>{tr(group.cultureLabel)}</Text>
                       {group.picks.map((pick) => {
                         const targetMoment = pick.momentId && culturallyFilteredMoments.some((m) => m.id === pick.momentId)
                           ? pick.momentId
@@ -708,7 +728,7 @@ export default function MomentsScreen() {
                             <View style={{ flex: 1 }}>
                               <Text style={styles.aiMomentLabel} numberOfLines={1}>{pick.song.title}</Text>
                               <Text style={styles.aiMomentReason} numberOfLines={2}>
-                                {pick.song.artist}{pick.reason ? ` · ${pick.reason.startsWith("Top {culture}") ? tr(pick.reason, { culture: group.cultureLabel }) : pick.reason}` : ""}
+                                {pick.song.artist}{pick.reason ? ` · ${pick.reason.startsWith("Top {culture}") ? tr(pick.reason, { culture: tr(group.cultureLabel) }) : pick.reason}` : ""}
                               </Text>
                             </View>
                             {targetMoment ? <Feather name="chevron-right" size={14} color={theme.muted} /> : null}

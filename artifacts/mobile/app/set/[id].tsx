@@ -564,6 +564,19 @@ export default function SetDetailScreen() {
     reorderSongsInSet(id!, newSongs);
   };
 
+  const otherSetNamesBySongId = useMemo(() => {
+    const songMap = new Map<string, string[]>();
+    for (const candidateSet of sets) {
+      if (candidateSet.id === id) continue;
+      for (const candidateSong of candidateSet.songs) {
+        const existingNames = songMap.get(candidateSong.id);
+        if (existingNames) existingNames.push(candidateSet.name);
+        else songMap.set(candidateSong.id, [candidateSet.name]);
+      }
+    }
+    return songMap;
+  }, [id, sets]);
+
   if (!set) {
     return (
       <View style={[styles.container, { backgroundColor: theme.bg }]}>
@@ -579,18 +592,6 @@ export default function SetDetailScreen() {
   const avgEnergy = set.songs.length > 0
     ? Math.round(set.songs.reduce((a, s) => a + s.energyScore, 0) / set.songs.length)
     : 0;
-  const otherSetNamesBySongId = useMemo(() => {
-    const songMap = new Map<string, string[]>();
-    for (const candidateSet of sets) {
-      if (candidateSet.id === id) continue;
-      for (const candidateSong of candidateSet.songs) {
-        const existingNames = songMap.get(candidateSong.id);
-        if (existingNames) existingNames.push(candidateSet.name);
-        else songMap.set(candidateSong.id, [candidateSet.name]);
-      }
-    }
-    return songMap;
-  }, [id, sets]);
 
   const renderSwipeRemove = (songId: string) => () => (
     <TouchableOpacity

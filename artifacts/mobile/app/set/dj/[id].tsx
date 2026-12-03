@@ -67,6 +67,23 @@ export default function DJModeScreen() {
   const moment = set ? WEDDING_MOMENTS.find((m) => m.id === set.moment) : null;
   const phaseLabel = set ? getPhaseLabel(set.moment) : null;
 
+  // Created once; it calls the latest prev/next through swipeRef so it never sees stale state.
+  const swipeRef = useRef<{ prev: () => void; next: () => void }>({ prev: () => {}, next: () => {} });
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, { dx, dy }) =>
+        Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12,
+      onPanResponderRelease: (_, { dx }) => {
+        if (dx < -80) swipeRef.current.next();
+        else if (dx > 80) swipeRef.current.prev();
+      },
+    })
+  ).current;
+
+  const songAreaStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.value }],
+  }));
+
   if (!set || set.songs.length === 0) {
     return (
       <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
@@ -97,6 +114,8 @@ export default function DJModeScreen() {
     setCurrent((c) => c + 1);
   };
 
+  swipeRef.current = { prev, next };
+
   const openYouTube = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Linking.openURL(youTubeUrlForSong(song));
@@ -118,20 +137,6 @@ export default function DJModeScreen() {
     }
   };
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, { dx, dy }) =>
-        Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12,
-      onPanResponderRelease: (_, { dx }) => {
-        if (dx < -80) next();
-        else if (dx > 80) prev();
-      },
-    })
-  ).current;
-
-  const songAreaStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
-  }));
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>

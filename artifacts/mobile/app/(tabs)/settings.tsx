@@ -22,7 +22,8 @@ import { SignInOptions } from "@/components/SignInOptions";
 import { CULTURES, LANGUAGES, SONG_META, SONG_DATABASE } from "@/constants/data";
 import type { EventType } from "@/constants/data";
 import { getT } from "@/constants/i18n";
-import { makeTr } from "@/constants/ui-strings";
+import { makeTr, msg } from "@/constants/ui-strings";
+import { useAppLocale } from "@/hooks/useTr";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { CulturalConsentModal } from "@/components/CulturalConsent";
@@ -33,17 +34,17 @@ import type { PlaybackMode } from "@/lib/profile-state";
 import { useSubscription } from "@/lib/revenuecat";
 
 const ACCENT_COLORS = [
-  { label: "Crimson", value: "#C8102E" },
-  { label: "Gold", value: "#D4A017" },
-  { label: "Royal Blue", value: "#4A90D9" },
-  { label: "Emerald", value: "#27AE60" },
-  { label: "Amethyst", value: "#9B59B6" },
-  { label: "Coral", value: "#E67E22" },
+  { label: msg("Crimson"), value: "#C8102E" },
+  { label: msg("Gold"), value: "#D4A017" },
+  { label: msg("Royal Blue"), value: "#4A90D9" },
+  { label: msg("Emerald"), value: "#27AE60" },
+  { label: msg("Amethyst"), value: "#9B59B6" },
+  { label: msg("Coral"), value: "#E67E22" },
 ];
 
 const PLAYBACK_OPTIONS: { id: PlaybackMode; label: string; hint: string }[] = [
-  { id: "preview_only", label: "Preview", hint: "Always use in-app previews when available." },
-  { id: "youtube", label: "YouTube", hint: "Skip in-app playback and open YouTube instead." },
+  { id: "preview_only", label: msg("Preview"), hint: msg("Always use in-app previews when available.") },
+  { id: "youtube", label: "YouTube", hint: msg("Skip in-app playback and open YouTube instead.") },
 ];
 
 const ALL_EVENT_TYPES: { id: EventType; icon: string }[] = [
@@ -58,6 +59,13 @@ const ALL_EVENT_TYPES: { id: EventType; icon: string }[] = [
   { id: "party",      icon: "celebration" },
 ];
 
+const HAPTIC_LEVELS = [
+  { level: "none", label: msg("None") },
+  { level: "light", label: msg("Light") },
+  { level: "full", label: msg("Full") },
+] as const;
+
+// Each language is listed in its own name, so these labels are not translated.
 const APP_LANGUAGES = [
   { id: "en", label: "English" },
   { id: "nb", label: "Norsk" },
@@ -142,6 +150,7 @@ function DatePickerRow({ icon, label, hint, value, onSave }: {
   icon: string; label: string; hint?: string; value?: string; onSave: (v: string) => void;
 }) {
   const tr = makeTr(useApp().preferences.appLanguage);
+  const locale = useAppLocale();
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
@@ -149,7 +158,7 @@ function DatePickerRow({ icon, label, hint, value, onSave }: {
 
   const date = value ? new Date(value) : new Date();
   const formatted = value
-    ? new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+    ? new Date(value).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" })
     : undefined;
 
   const open = () => {
@@ -157,6 +166,8 @@ function DatePickerRow({ icon, label, hint, value, onSave }: {
     setShow(true);
   };
 
+  // On web the date is edited as text and parsed back with new Date(), which only reads
+  // English month names, so it stays en-GB there.
   if (Platform.OS === "web") {
     return (
       <InlineTextRow
@@ -279,7 +290,7 @@ export default function SettingsScreen() {
         setSpotify(await connectSpotifyAccount(getToken));
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Spotify connection failed";
+      const message = error instanceof Error ? error.message : msg("Spotify connection failed");
       if (message !== "Spotify connect was cancelled") Alert.alert("Spotify", tr(message));
     } finally {
       setSpotifyBusy(false);
@@ -347,7 +358,7 @@ export default function SettingsScreen() {
   }, 0);
   const totalHours = Math.floor(totalWeddingRuntimeSec / 3600);
   const totalMins = Math.floor((totalWeddingRuntimeSec % 3600) / 60);
-  const totalRuntimeLabel = totalHours > 0 ? `${totalHours}h ${totalMins}m` : totalMins > 0 ? `${totalMins}m` : "0m";
+  const totalRuntimeLabel = totalHours > 0 ? tr("{hours}h {minutes}m", { hours: totalHours, minutes: totalMins }) : tr("{minutes}m", { minutes: totalMins });
 
   const getSongTitle = (songId: string) => SONG_DATABASE.find(s => s.id === songId)?.title ?? songId;
 
@@ -355,8 +366,8 @@ export default function SettingsScreen() {
     try {
       await logoutAccount();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Sign out failed";
-      Alert.alert(tr("Could not sign out"), message);
+      const message = error instanceof Error ? error.message : msg("Sign out failed");
+      Alert.alert(tr("Could not sign out"), tr(message));
     }
   };
 
@@ -382,11 +393,11 @@ export default function SettingsScreen() {
       }
       router.replace("/onboarding");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Account deletion failed";
+      const message = error instanceof Error ? error.message : msg("Account deletion failed");
       if (Platform.OS === "web" && typeof window !== "undefined") {
-        window.alert(`${tr("Could not delete account")}: ${message}`);
+        window.alert(tr("Could not delete account: {error}", { error: tr(message) }));
       } else {
-        Alert.alert(tr("Could not delete account"), message);
+        Alert.alert(tr("Could not delete account"), tr(message));
       }
     } finally {
       setIsDeletingAccount(false);
@@ -665,7 +676,7 @@ export default function SettingsScreen() {
                 <SettingRow
                   icon="users"
                   label={t.settings.cultures}
-                  value={selectedCultures.length > 0 ? selectedCultures.map((c) => c.label).join(", ") : t.common.any}
+                  value={selectedCultures.length > 0 ? selectedCultures.map((c) => tr(c.label)).join(", ") : t.common.any}
                   onPress={() => router.push("/onboarding")}
                 />
               </>
@@ -675,7 +686,7 @@ export default function SettingsScreen() {
             <SettingRow
               icon="message-square"
               label={tr("Languages")}
-              value={selectedLanguages.length > 0 ? selectedLanguages.map((l) => l.label).join(", ") : t.common.any}
+              value={selectedLanguages.length > 0 ? selectedLanguages.map((l) => tr(l.label)).join(", ") : t.common.any}
               onPress={() => router.push("/onboarding")}
             />
           </View>
@@ -753,14 +764,14 @@ export default function SettingsScreen() {
                 <Text style={styles.settingLabel}>{tr("Haptic Feedback")}</Text>
               </View>
               <View style={styles.hapticRow}>
-                {(["none", "light", "full"] as const).map(level => (
+                {HAPTIC_LEVELS.map(({ level, label }) => (
                   <Pressable
                     key={level}
                     onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setPreferences({ hapticLevel: level }); }}
                     style={[styles.hapticChip, (preferences.hapticLevel ?? "full") === level && styles.hapticChipActive]}
                   >
                     <Text style={[styles.hapticChipText, (preferences.hapticLevel ?? "full") === level && styles.hapticChipTextActive]}>
-                      {tr(level.charAt(0).toUpperCase() + level.slice(1))}
+                      {tr(label)}
                     </Text>
                   </Pressable>
                 ))}
@@ -1006,64 +1017,64 @@ const GUIDE_STEPS = [
   {
     id: "start",
     icon: "play-circle" as const,
-    title: "Getting started",
+    title: msg("Getting started"),
     steps: [
-      "Optionally sign in with Apple or Google so your data syncs across devices.",
-      "Run through onboarding to set your event type, date, cultures, and vibe.",
-      "On the Home tab you'll see all moments for your event — tap one to begin.",
+      msg("Optionally sign in with Apple or Google so your data syncs across devices."),
+      msg("Run through onboarding to set your event type, date, cultures, and vibe."),
+      msg("On the Home tab you'll see all moments for your event — tap one to begin."),
     ],
   },
   {
     id: "moments",
     icon: "music" as const,
-    title: "Moments & playlist sets",
+    title: msg("Moments & playlist sets"),
     steps: [
-      "Each moment (e.g. Bridal Entry, First Dance) gets its own playlist set.",
-      "Tap a moment → tap '+' to create a set, then search for songs to add.",
-      "You can have multiple sets per moment and switch between them on the day.",
-      "Reorder songs inside a set by long-pressing and dragging.",
+      msg("Each moment (e.g. Bridal Entry, First Dance) gets its own playlist set."),
+      msg("Tap a moment → tap '+' to create a set, then search for songs to add."),
+      msg("You can have multiple sets per moment and switch between them on the day."),
+      msg("Reorder songs inside a set by long-pressing and dragging."),
     ],
   },
   {
     id: "search",
     icon: "search" as const,
-    title: "Finding songs",
+    title: msg("Finding songs"),
     steps: [
-      "Use the Search tab to find songs by title, artist, culture, or energy.",
-      "Filter by cultural style (Punjabi, Norwegian, South Indian…) using the chips.",
-      "Heart a song to save it to your Liked Songs for quick access.",
-      "Tap the '+' on any song to add it straight to an existing set.",
+      msg("Use the Search tab to find songs by title, artist, culture, or energy."),
+      msg("Filter by cultural style (Punjabi, Norwegian, South Indian…) using the chips."),
+      msg("Heart a song to save it to your Liked Songs for quick access."),
+      msg("Tap the '+' on any song to add it straight to an existing set."),
     ],
   },
   {
     id: "dj",
     icon: "headphones" as const,
-    title: "DJ Mode",
+    title: msg("DJ Mode"),
     steps: [
-      "Open a set and tap the DJ Mode button in the top-right corner.",
-      "DJ Mode shows BPM, energy, and timing cues for each song.",
-      "Use the BPM Pulse button to feel the beat of the next song before it plays.",
-      "DJ notes are editable — tap a song to add custom cues or fade instructions.",
+      msg("Open a set and tap the DJ Mode button in the top-right corner."),
+      msg("DJ Mode shows BPM, energy, and timing cues for each song."),
+      msg("Use the BPM Pulse button to feel the beat of the next song before it plays."),
+      msg("DJ notes are editable — tap a song to add custom cues or fade instructions."),
     ],
   },
   {
     id: "sync",
     icon: "cloud" as const,
-    title: "Cloud sync & sharing",
+    title: msg("Cloud sync & sharing"),
     steps: [
-      "All your sets and liked songs sync automatically when you're signed in.",
-      "Install the app on another device and sign in with the same account — everything appears instantly.",
-      "Share a set with your DJ by exporting it from inside the set screen.",
+      msg("All your sets and liked songs sync automatically when you're signed in."),
+      msg("Install the app on another device and sign in with the same account — everything appears instantly."),
+      msg("Share a set with your DJ by exporting it from inside the set screen."),
     ],
   },
   {
     id: "pro",
     icon: "star" as const,
-    title: "Pro features",
+    title: msg("Pro features"),
     steps: [
-      "Free accounts can save one playlist set. Pro removes all limits.",
-      "Upgrade from Settings → 'Upgrade to Pro' to unlock DJ Mode, unlimited sets, and cloud export.",
-      "The Wedding Pack is a one-time purchase — great if you only need the app for one event.",
+      msg("Free accounts can save one playlist set. Pro removes all limits."),
+      msg("Upgrade from Settings → 'Upgrade to Pro' to unlock DJ Mode, unlimited sets, and cloud export."),
+      msg("The Wedding Pack is a one-time purchase — great if you only need the app for one event."),
     ],
   },
 ];

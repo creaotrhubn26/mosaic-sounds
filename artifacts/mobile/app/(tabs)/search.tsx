@@ -503,7 +503,7 @@ export default function SearchScreen() {
                   <Feather name="search" size={48} color={theme.border} />
                   <Text style={styles.emptyTitle}>{tr("Find anything")}</Text>
                   <Text style={styles.emptyText}>
-                    {tr("Search across 101 songs, all moments, artists, tags, and languages")}
+                    {tr("Search across {count} songs, all moments, artists, tags, and languages", { count: SONG_DATABASE.length })}
                   </Text>
                   <View style={styles.suggestionRow}>
                     {SEARCH_SUGGESTIONS.map((tag) => (
