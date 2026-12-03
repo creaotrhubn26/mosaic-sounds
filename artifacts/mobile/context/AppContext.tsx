@@ -140,7 +140,7 @@ type AppContextType = {
   isLoaded: boolean;
 };
 
-const AppContext = createContext<AppContextType | null>(null);
+export const AppContext = createContext<AppContextType | null>(null);
 
 function parseJson<T>(raw: string | null): T | null {
   if (!raw) return null;

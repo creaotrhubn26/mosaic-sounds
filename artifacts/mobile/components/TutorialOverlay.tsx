@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, SlideInRight, SlideOutLeft } from "react-native-reanimated";
 import { useTheme } from "@/context/ThemeContext";
-import { makeTr } from "@/constants/ui-strings";
+import { makeTr, msg } from "@/constants/ui-strings";
 import { useApp } from "@/context/AppContext";
 
 const TUTORIAL_KEY = "mosaic_tutorial_seen_v2";
@@ -30,26 +30,26 @@ type Step = {
 const STEPS: Step[] = [
   {
     icon: "map",
-    title: "Browse your moments",
-    body: "Each card on the home screen is a moment in your event — ceremony, first dance, cocktail hour and more. Tap any card to start building its playlist.",
+    title: msg("Browse your moments"),
+    body: msg("Each card on the home screen is a moment in your event — ceremony, first dance, cocktail hour and more. Tap any card to start building its playlist."),
     color: "#C8102E",
   },
   {
     icon: "search",
-    title: "Filter by culture & language",
-    body: "Use the culture and language filters to find songs that match your heritage. Mix Bollywood, Bhangra, K-pop, Gospel and more — all in one place.",
+    title: msg("Filter by culture & language"),
+    body: msg("Use the culture and language filters to find songs that match your heritage. Mix Bollywood, Bhangra, K-pop, Gospel and more — all in one place."),
     color: "#D4A017",
   },
   {
     icon: "list",
-    title: "Build sets & share with your DJ",
-    body: "Tap the setlist icon to see your full playlist. Add DJ notes to each song, reorder tracks, then share a single link with your DJ — no account needed.",
+    title: msg("Build sets & share with your DJ"),
+    body: msg("Tap the setlist icon to see your full playlist. Add DJ notes to each song, reorder tracks, then share a single link with your DJ — no account needed."),
     color: "#9B59B6",
   },
   {
     icon: "zap",
-    title: "DJ Dashboard",
-    body: "Your DJ opens the link on their laptop and gets a live console with BPM, energy scores, your notes, guest requests and Rekordbox export. Ready in seconds.",
+    title: msg("DJ Dashboard"),
+    body: msg("Your DJ opens the link on their laptop and gets a live console with BPM, energy scores, your notes, guest requests and Rekordbox export. Ready in seconds."),
     color: "#4A90D9",
   },
 ];
@@ -131,7 +131,7 @@ export function TutorialOverlay() {
               activeOpacity={0.85}
             >
               <Text style={styles.nextText}>
-                {tr(step < STEPS.length - 1 ? "Next" : "Let's go")}
+                {step < STEPS.length - 1 ? tr("Next") : tr("Let's go")}
               </Text>
               <Feather name={step < STEPS.length - 1 ? "arrow-right" : "check"} size={16} color="#FFFFFF" />
             </TouchableOpacity>
