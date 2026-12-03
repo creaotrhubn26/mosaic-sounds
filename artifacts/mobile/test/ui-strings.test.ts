@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { CULTURES, LANGUAGES, getMomentsForEventType, type EventType } from "@/constants/data";
+import { CULTURES, LANGUAGES, SONG_DATABASE, getMomentsForEventType, type EventType } from "@/constants/data";
 import { DICTIONARIES } from "@/constants/ui-strings";
 
 // Every English text the app passes to tr() must be in every dictionary, with the same {placeholders}.
@@ -41,6 +41,13 @@ export function translatableKeys(): Map<string, string> {
     }
   }
   for (const item of [...CULTURES, ...LANGUAGES]) if (!keys.has(item.label)) keys.set(item.label, "constants/data.ts");
+  // Song tags, shown through tagLabel(tr, tag) as e.g. "dhol drop".
+  for (const song of SONG_DATABASE) {
+    for (const tag of song.tags) {
+      const key = tag.toLowerCase().replace(/[-_]/g, " ").trim();
+      if (key && !keys.has(key)) keys.set(key, "constants/data.ts (song tag)");
+    }
+  }
   return keys;
 }
 

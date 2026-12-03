@@ -42,3 +42,11 @@ export function localeFor(lang?: string): string {
 // const STEPS = [{ title: msg("Browse your moments") }]; … <Text>{tr(step.title)}</Text>
 // It returns the text unchanged; test/ui-strings.test.ts collects msg() and tr() literals.
 export const msg = (english: string): string => english;
+
+// Song tags are ids like "dhol-drop"; their display text is the translated "dhol drop", with
+// the first letter capitalised (a CSS-style capitalize would turn Norwegian "Høy energi"
+// into "Høy Energi"). Unknown tags show as written.
+export function tagLabel(tr: Tr, tag: string): string {
+  const text = tr(tag.toLowerCase().replace(/[-_]/g, " ").trim());
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

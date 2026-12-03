@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SONG_DATABASE, WEDDING_MOMENTS, getRecommendations } from "@/constants/data";
-import { msg } from "@/constants/ui-strings";
+import { msg, tagLabel } from "@/constants/ui-strings";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { useTr } from "@/hooks/useTr";
@@ -275,7 +275,7 @@ export default function MomentDetailScreen() {
               style={[styles.controlChip, activeTag === tag && styles.filterChipActive]}
             >
               <Text style={[styles.controlChipText, activeTag === tag && styles.filterChipTextActive]}>
-                {tag.replace(/-/g, " ")}
+                {tagLabel(tr, tag)}
               </Text>
             </Pressable>
           ))}
@@ -499,7 +499,7 @@ function makeStyles(t: AppTheme) {
     controlsRow: { marginBottom: 6 },
     controlsScroll: { paddingHorizontal: 16, gap: 6, alignItems: "center" },
     controlChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: t.card, borderWidth: 1, borderColor: t.border },
-    controlChipText: { color: t.textSecondary, fontFamily: "Poppins_500Medium", fontSize: 12, textTransform: "capitalize" },
+    controlChipText: { color: t.textSecondary, fontFamily: "Poppins_500Medium", fontSize: 12 },
     sortChip: { borderColor: `${t.gold}40` },
     sortChipInner: { flexDirection: "row", alignItems: "center", gap: 4 },
     sortChipActive: { backgroundColor: `${t.gold}20`, borderColor: t.gold },

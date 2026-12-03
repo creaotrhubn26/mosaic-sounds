@@ -782,7 +782,7 @@ function makeStyles(t: AppTheme, layout: { isLargePhone: boolean; hPad: number }
     todaysPickBpmText: { color: t.gold, fontFamily: "Poppins_500Medium", fontSize: 11 },
     todaysPickEnergy: { flexDirection: "row", alignItems: "center", gap: 3 },
     todaysPickEnergyText: { color: t.accent, fontFamily: "Poppins_600SemiBold", fontSize: 11 },
-    todaysPickMoment: { color: t.muted, fontFamily: "Poppins_400Regular", fontSize: 11, flex: 1, textTransform: "capitalize" },
+    todaysPickMoment: { color: t.muted, fontFamily: "Poppins_400Regular", fontSize: 11, flex: 1 },
     statusBanner: { gap: 6 },
     statusBar: { height: 4, backgroundColor: t.border, borderRadius: 2, overflow: "hidden" },
     statusFill: { height: 4, backgroundColor: t.accent, borderRadius: 2 },

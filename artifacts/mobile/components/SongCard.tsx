@@ -26,6 +26,7 @@ import { usePlayback } from "@/context/PlaybackContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { EnergyBar } from "@/components/ui/EnergyBar";
 import { TagChip } from "@/components/ui/TagChip";
+import { tagLabel } from "@/constants/ui-strings";
 import { useTr } from "@/hooks/useTr";
 
 function SongWaveform({ energyScore, songId }: { energyScore: number; songId: string }) {
@@ -337,7 +338,7 @@ export function SongCard({
               <TagChip label={getEnergyLabel(song.energyScore)} variant="energy" />
               {song.dholScore > 70 && <TagChip label={tr("Dhol")} variant="culture" />}
               {song.tags.slice(0, 1).map((tag) => (
-                <TagChip key={tag} label={tag.replace(/-/g, " ")} />
+                <TagChip key={tag} label={tagLabel(tr, tag)} />
               ))}
               {avoided && <TagChip label={tr("Avoid")} variant="energy" />}
               {requested && <TagChip label={tr("Requested")} variant="culture" />}
@@ -481,7 +482,7 @@ export function SongCard({
             <View style={styles.backTags}>
               {song.tags.map((t) => (
                 <View key={t} style={styles.backTag}>
-                  <Text style={styles.backTagText}>{t.replace(/-/g, " ")}</Text>
+                  <Text style={styles.backTagText}>{tagLabel(tr, t)}</Text>
                 </View>
               ))}
             </View>
@@ -746,7 +747,6 @@ function makeStyles(t: AppTheme) {
       color: t.muted,
       fontFamily: "Poppins_400Regular",
       fontSize: 10,
-      textTransform: "capitalize",
     },
     backYtBtn: {
       flexDirection: "row",

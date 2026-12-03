@@ -45,6 +45,5 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 11,
     fontFamily: "Poppins_500Medium",
-    textTransform: "capitalize",
   },
 });
