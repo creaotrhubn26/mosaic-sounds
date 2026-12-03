@@ -1,3 +1,4 @@
+import { msg } from "@/constants/ui-strings";
 import { resolveApiBaseUrl } from "@/lib/app-profile-api";
 
 // Search the Spotify or Apple Music catalogue through the API (no user sign-in needed),
@@ -35,9 +36,9 @@ export async function searchMusicCatalog(provider: MusicProvider, query: string)
   const params = new URLSearchParams({ provider, q, country: storefront() });
   const response = await fetch(`${baseUrl}/api/music/search?${params}`, { headers: { accept: "application/json" } });
   if (response.status === 503) {
-    throw new Error(provider === "spotify" ? "Spotify search isn't available right now." : "Apple Music search is busy — try again in a moment.");
+    throw new Error(provider === "spotify" ? msg("Spotify search isn't available right now.") : msg("Apple Music search is busy — try again in a moment."));
   }
-  if (!response.ok) throw new Error("Search failed. Check your connection and try again.");
+  if (!response.ok) throw new Error(msg("Search failed. Check your connection and try again."));
   const data = (await response.json()) as { tracks?: MusicTrack[] };
   return Array.isArray(data.tracks) ? data.tracks : [];
 }

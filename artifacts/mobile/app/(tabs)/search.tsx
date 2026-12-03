@@ -19,7 +19,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SONG_DATABASE, WEDDING_MOMENTS } from "@/constants/data";
 import { getSearchIndex } from "@/constants/searchIndex";
 import { useApp } from "@/context/AppContext";
+import { msg, type Tr } from "@/constants/ui-strings";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 import { useBreakpoints } from "@/lib/layout";
 import { rankMomentsForSongCandidate, type MomentMatchOption } from "@/lib/moment-match";
 import { rankSetsForSongCandidate } from "@/lib/set-match";
@@ -31,12 +33,12 @@ import type { WeddingSet } from "@/lib/profile-state";
 type DecadeFilter = "70s" | "80s" | "90s" | "2000s" | "2010s" | "2020s";
 
 const DECADE_OPTIONS: { id: DecadeFilter; label: string }[] = [
-  { id: "70s",   label: "70s" },
-  { id: "80s",   label: "80s" },
-  { id: "90s",   label: "90s" },
-  { id: "2000s", label: "2000s" },
-  { id: "2010s", label: "2010s" },
-  { id: "2020s", label: "2020s" },
+  { id: "70s",   label: msg("70s") },
+  { id: "80s",   label: msg("80s") },
+  { id: "90s",   label: msg("90s") },
+  { id: "2000s", label: msg("2000s") },
+  { id: "2010s", label: msg("2010s") },
+  { id: "2020s", label: msg("2020s") },
 ];
 
 type FilterMode = "all" | "songs" | "artists" | "moments" | "language";
@@ -51,12 +53,15 @@ type QuickAddPlan =
   | { action: "already_in_set"; moment: MomentOption; set: WeddingSet; reason: string; cta: string; feedback: string };
 
 const FILTER_OPTIONS: { id: FilterMode; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "songs", label: "Songs" },
-  { id: "artists", label: "Artists" },
-  { id: "moments", label: "Moments" },
-  { id: "language", label: "Language" },
+  { id: "all", label: msg("All") },
+  { id: "songs", label: msg("Songs") },
+  { id: "artists", label: msg("Artists") },
+  { id: "moments", label: msg("Moments") },
+  { id: "language", label: msg("Language") },
 ];
+
+// Shown translated; tapping one searches for the English text, which is what the song data matches.
+const SEARCH_SUGGESTIONS = [msg("Bhangra"), msg("Sufi"), msg("Tamil"), msg("First Dance"), msg("Dhol")];
 
 function levenshtein(a: string, b: string): number {
   const m = a.length, n = b.length;
@@ -74,7 +79,7 @@ function levenshtein(a: string, b: string): number {
   return dp[m][n];
 }
 
-function findDidYouMean(query: string): string | null {
+function findDidYouMean(query: string, tr: Tr): string | null {
   if (query.length < 3) return null;
   const q = query.toLowerCase();
   let best: { label: string; dist: number } | null = null;
@@ -87,19 +92,25 @@ function findDidYouMean(query: string): string | null {
   for (const m of WEDDING_MOMENTS) {
     const d = levenshtein(q, m.label.toLowerCase());
     if (d < (best?.dist ?? 999)) best = { label: m.label, dist: d };
+    // Also suggest the moment name in the app language; moment search matches it too.
+    const localized = tr(m.label);
+    if (localized !== m.label) {
+      const dL = levenshtein(q, localized.toLowerCase());
+      if (dL < (best?.dist ?? 999)) best = { label: localized, dist: dL };
+    }
   }
   if (best && best.dist <= Math.max(2, Math.floor(query.length / 3))) return best.label;
   return null;
 }
 
-function getDefaultSetName(moment: MomentOption | null): string {
-  return moment ? `${moment.label} Set` : "";
+function getDefaultSetName(moment: MomentOption | null, tr: Tr): string {
+  return moment ? tr("{moment} Set", { moment: tr(moment.label) }) : "";
 }
 
-function getConfidenceLabel(confidence: "high" | "medium" | "low"): string {
-  if (confidence === "high") return "Strong fit";
-  if (confidence === "medium") return "Good fit";
-  return "Loose fit";
+function getConfidenceLabel(confidence: "high" | "medium" | "low", tr: Tr): string {
+  if (confidence === "high") return tr("Strong fit");
+  if (confidence === "medium") return tr("Good fit");
+  return tr("Loose fit");
 }
 
 function getUniqueSetName(baseName: string, momentId: string, sets: WeddingSet[]): string {
@@ -112,7 +123,7 @@ function getUniqueSetName(baseName: string, momentId: string, sets: WeddingSet[]
   return `${baseName} ${suffix}`;
 }
 
-function buildQuickAddPlan(song: Song, moments: MomentOption[], sets: WeddingSet[]): QuickAddPlan | null {
+function buildQuickAddPlan(song: Song, moments: MomentOption[], sets: WeddingSet[], tr: Tr): QuickAddPlan | null {
   const bestMomentMatch = rankMomentsForSongCandidate(song, moments)[0];
   const moment = moments.find((item) => item.id === bestMomentMatch?.momentId) ?? null;
   if (!moment) return null;
@@ -122,14 +133,14 @@ function buildQuickAddPlan(song: Song, moments: MomentOption[], sets: WeddingSet
   const duplicateSet = rankedSets.find((match) => match.alreadyContains) ?? null;
   if (bestAvailableSet && bestAvailableSet.score >= 60) {
     const set = momentSets.find((item) => item.id === bestAvailableSet.setId) ?? null;
-    if (set) return { action: "add_existing", moment, set, reason: bestAvailableSet.reasons[0] || getConfidenceLabel(bestAvailableSet.confidence), cta: "Quick add", feedback: `Added to ${set.name}` };
+    if (set) return { action: "add_existing", moment, set, reason: bestAvailableSet.reasons[0] || getConfidenceLabel(bestAvailableSet.confidence, tr), cta: tr("Quick add"), feedback: tr("Added to {name}", { name: set.name }) };
   }
   if (duplicateSet) {
     const set = momentSets.find((item) => item.id === duplicateSet.setId) ?? null;
-    if (set) return { action: "already_in_set", moment, set, reason: duplicateSet.reasons[0] || "Already in this set", cta: "Open set", feedback: `Already in ${set.name}` };
+    if (set) return { action: "already_in_set", moment, set, reason: duplicateSet.reasons[0] || tr("Already in this set"), cta: tr("Open set"), feedback: tr("Already in {name}", { name: set.name }) };
   }
-  const setName = getUniqueSetName(getDefaultSetName(moment), moment.id, sets);
-  return { action: "create_new", moment, setName, reason: bestMomentMatch?.reasons[0] || `${moment.label} is the best fit`, cta: "Quick create", feedback: `Created ${setName}` };
+  const setName = getUniqueSetName(getDefaultSetName(moment, tr), moment.id, sets);
+  return { action: "create_new", moment, setName, reason: bestMomentMatch?.reasons[0] || tr("{moment} is the best fit", { moment: tr(moment.label) }), cta: tr("Quick create"), feedback: tr("Created {name}", { name: setName }) };
 }
 
 export default function SearchScreen() {
@@ -137,6 +148,7 @@ export default function SearchScreen() {
   const { isLargePhone, hPad } = useBreakpoints();
   const styles = useMemo(() => makeStyles(theme, { isLargePhone, hPad }), [theme, isLargePhone, hPad]);
   const insets = useSafeAreaInsets();
+  const tr = useTr();
   const {
     toggleLike, isLiked, sets, createSet, addSongToSet, customMoments,
     searchHistory: history, saveSearchQuery, removeSearchQuery, clearSearchHistory,
@@ -255,19 +267,24 @@ export default function SearchScreen() {
       songs = poolItems.filter(item => item.normalized.includes(q)).slice(0, 20).map(i => i.song);
     }
     if (filterMode === "moments" || filterMode === "all") {
-      moments = q ? allMoments.filter(m => m.label.toLowerCase().includes(q) || m.subtitle.toLowerCase().includes(q)) : [];
+      // Match the English data and the names shown in the app language.
+      moments = q ? allMoments.filter(m =>
+        m.label.toLowerCase().includes(q) || m.subtitle.toLowerCase().includes(q) ||
+        tr(m.label).toLowerCase().includes(q) || tr(m.subtitle).toLowerCase().includes(q)) : [];
     } else {
       moments = [];
     }
     return { songs, moments };
-  }, [query, filterMode, selectedDecade, allMoments]);
+  }, [query, filterMode, selectedDecade, allMoments, tr]);
 
   const total = results.songs.length + results.moments.length;
-  const didYouMean = total === 0 && query.length >= 3 ? findDidYouMean(query) : null;
+  const didYouMean = total === 0 && query.length >= 3 ? findDidYouMean(query, tr) : null;
+  // The suggestion is styled separately, so split the translated sentence around its placeholder.
+  const didYouMeanParts = tr("Did you mean {suggestion}?").split("{suggestion}");
 
   const quickAddPlans = useMemo(
-    () => new Map(results.songs.map((song) => [song.id, buildQuickAddPlan(song, allMoments, sets)])),
-    [allMoments, results.songs, sets],
+    () => new Map(results.songs.map((song) => [song.id, buildQuickAddPlan(song, allMoments, sets, tr)])),
+    [allMoments, results.songs, sets, tr],
   );
 
   const handleSubmit = () => { if (query.trim()) void saveSearchQuery(query); };
@@ -280,24 +297,24 @@ export default function SearchScreen() {
     const initialMoment = allMoments.find((moment) => moment.id === initialMomentId) ?? null;
     setSelectedSong(song);
     setSelectedMomentId(initialMomentId);
-    setNewSetName(getDefaultSetName(initialMoment));
+    setNewSetName(getDefaultSetName(initialMoment, tr));
     setShowAddToSet(true);
   };
 
   const handleMomentSelect = (momentId: string) => {
-    const previousDefaultName = getDefaultSetName(selectedMoment);
+    const previousDefaultName = getDefaultSetName(selectedMoment, tr);
     const nextMoment = allMoments.find((moment) => moment.id === momentId) ?? null;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedMomentId(momentId);
     setNewSetName((currentValue) => {
-      if (!currentValue.trim() || currentValue === previousDefaultName) return getDefaultSetName(nextMoment);
+      if (!currentValue.trim() || currentValue === previousDefaultName) return getDefaultSetName(nextMoment, tr);
       return currentValue;
     });
   };
 
   const handleCreateNewSet = () => {
-    if (!selectedSong || !selectedMomentId) { Alert.alert("Choose a moment", "Pick the moment where this song belongs first."); return; }
-    if (!newSetName.trim()) { Alert.alert("Name required", "Give the new set a name before saving."); return; }
+    if (!selectedSong || !selectedMomentId) { Alert.alert(tr("Choose a moment"), tr("Pick the moment where this song belongs first.")); return; }
+    if (!newSetName.trim()) { Alert.alert(tr("Name required"), tr("Give the new set a name before saving.")); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const createdSet = createSet(newSetName.trim(), selectedMomentId, [selectedSong]);
     closeAddToSetModal();
@@ -332,9 +349,9 @@ export default function SearchScreen() {
   const renderSongResult = ({ item: song, index }: { item: Song; index: number }) => {
     const quickPlan = quickAddPlans.get(song.id);
     const quickTitle =
-      quickPlan?.action === "add_existing" ? `Quick add to ${quickPlan.set.name}`
-      : quickPlan?.action === "create_new" ? `Quick create ${quickPlan.setName}`
-      : quickPlan?.action === "already_in_set" ? `Already in ${quickPlan.set.name}`
+      quickPlan?.action === "add_existing" ? tr("Quick add to {name}", { name: quickPlan.set.name })
+      : quickPlan?.action === "create_new" ? tr("Quick create {name}", { name: quickPlan.setName })
+      : quickPlan?.action === "already_in_set" ? tr("Already in {name}", { name: quickPlan.set.name })
       : null;
 
     return (
@@ -375,13 +392,13 @@ export default function SearchScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       <View style={[styles.header, { paddingTop: topPad + 12 }]}>
-        <Text style={styles.title}>Search</Text>
+        <Text style={styles.title}>{tr("Search")}</Text>
 
         <View style={styles.searchBar}>
           <Feather name="search" size={18} color={theme.muted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Songs, artists, moments, tags..."
+            placeholder={tr("Songs, artists, moments, tags...")}
             placeholderTextColor={theme.muted}
             value={query}
             onChangeText={setQuery}
@@ -392,7 +409,7 @@ export default function SearchScreen() {
             autoFocus={false}
           />
           {query.length > 0 && (
-            <Pressable onPress={() => setQuery("")}>
+            <Pressable onPress={() => setQuery("")} accessibilityRole="button" accessibilityLabel={tr("Clear search")}>
               <Feather name="x" size={16} color={theme.muted} />
             </Pressable>
           )}
@@ -420,7 +437,7 @@ export default function SearchScreen() {
               onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setFilterMode(f.id); }}
               style={[styles.filterPill, filterMode === f.id && styles.filterPillActive]}
             >
-              <Text style={[styles.filterPillText, filterMode === f.id && styles.filterPillTextActive]}>{f.label}</Text>
+              <Text style={[styles.filterPillText, filterMode === f.id && styles.filterPillTextActive]}>{tr(f.label)}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -430,7 +447,7 @@ export default function SearchScreen() {
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setSelectedDecade(null); }}
             style={[styles.filterPill, styles.decadePill, selectedDecade === null && styles.filterPillActive]}
           >
-            <Text style={[styles.filterPillText, selectedDecade === null && styles.filterPillTextActive]}>All Eras</Text>
+            <Text style={[styles.filterPillText, selectedDecade === null && styles.filterPillTextActive]}>{tr("All Eras")}</Text>
           </Pressable>
           {DECADE_OPTIONS.map((d) => (
             <Pressable
@@ -438,7 +455,7 @@ export default function SearchScreen() {
               onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setSelectedDecade(prev => prev === d.id ? null : d.id); }}
               style={[styles.filterPill, styles.decadePill, selectedDecade === d.id && styles.decadePillActive]}
             >
-              <Text style={[styles.filterPillText, selectedDecade === d.id && styles.filterPillTextActive]}>{d.label}</Text>
+              <Text style={[styles.filterPillText, selectedDecade === d.id && styles.filterPillTextActive]}>{tr(d.label)}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -462,9 +479,9 @@ export default function SearchScreen() {
                 {history.length > 0 && (
                   <View style={styles.historySection}>
                     <View style={styles.historyHeader}>
-                      <Text style={styles.historySectionTitle}>Recent Searches</Text>
+                      <Text style={styles.historySectionTitle}>{tr("Recent Searches")}</Text>
                       <Pressable onPress={() => void clearSearchHistory()}>
-                        <Text style={styles.clearAll}>Clear all</Text>
+                        <Text style={styles.clearAll}>{tr("Clear all")}</Text>
                       </Pressable>
                     </View>
                     <View style={styles.historyChips}>
@@ -474,7 +491,7 @@ export default function SearchScreen() {
                             <Feather name="clock" size={12} color={theme.muted} />
                             <Text style={styles.historyChipText}>{item}</Text>
                           </Pressable>
-                          <Pressable onPress={() => void removeSearchQuery(item)} style={styles.historyChipX}>
+                          <Pressable onPress={() => void removeSearchQuery(item)} style={styles.historyChipX} accessibilityRole="button" accessibilityLabel={tr("Remove {query} from recent searches", { query: item })}>
                             <Feather name="x" size={12} color={theme.muted} />
                           </Pressable>
                         </View>
@@ -484,14 +501,14 @@ export default function SearchScreen() {
                 )}
                 <View style={styles.empty}>
                   <Feather name="search" size={48} color={theme.border} />
-                  <Text style={styles.emptyTitle}>Find anything</Text>
+                  <Text style={styles.emptyTitle}>{tr("Find anything")}</Text>
                   <Text style={styles.emptyText}>
-                    Search across 101 songs, all moments, artists, tags, and languages
+                    {tr("Search across 101 songs, all moments, artists, tags, and languages")}
                   </Text>
                   <View style={styles.suggestionRow}>
-                    {["Bhangra", "Sufi", "Tamil", "First Dance", "Dhol"].map((tag) => (
+                    {SEARCH_SUGGESTIONS.map((tag) => (
                       <Pressable key={tag} onPress={() => setQuery(tag)} style={styles.suggestion}>
-                        <Text style={styles.suggestionText}>{tag}</Text>
+                        <Text style={styles.suggestionText}>{tr(tag)}</Text>
                       </Pressable>
                     ))}
                   </View>
@@ -500,7 +517,7 @@ export default function SearchScreen() {
             ) : total === 0 ? (
               <View style={styles.empty}>
                 <Feather name="frown" size={40} color={theme.border} />
-                <Text style={styles.emptyTitle}>No results for "{query}"</Text>
+                <Text style={styles.emptyTitle}>{tr("No results for \"{query}\"", { query })}</Text>
                 {didYouMean ? (
                   <Pressable
                     onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setQuery(didYouMean); }}
@@ -508,26 +525,27 @@ export default function SearchScreen() {
                   >
                     <Feather name="search" size={14} color={theme.gold} />
                     <Text style={styles.didYouMeanText}>
-                      Did you mean{" "}
-                      <Text style={styles.didYouMeanSuggestion}>"{didYouMean}"</Text>?
+                      {didYouMeanParts[0]}
+                      <Text style={styles.didYouMeanSuggestion}>"{didYouMean}"</Text>
+                      {didYouMeanParts.slice(1).join("")}
                     </Text>
                   </Pressable>
                 ) : (
-                  <Text style={styles.emptyText}>Try a different search term</Text>
+                  <Text style={styles.emptyText}>{tr("Try a different search term")}</Text>
                 )}
                 <Pressable
                   onPress={() => router.push({ pathname: "/song/add", params: { query: query.trim() } })}
                   style={styles.customSongButton}
                 >
                   <Feather name="plus-circle" size={16} color={theme.accent} />
-                  <Text style={styles.customSongButtonText}>Can't find it? Add a custom song</Text>
+                  <Text style={styles.customSongButtonText}>{tr("Can't find it? Add a custom song")}</Text>
                 </Pressable>
               </View>
             ) : (
               <>
                 {results.moments.length > 0 && (
                   <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Moments ({results.moments.length})</Text>
+                    <Text style={styles.sectionTitle}>{tr("Moments ({count})", { count: results.moments.length })}</Text>
                     {results.moments.map((m) => (
                       <Pressable
                         key={m.id}
@@ -538,8 +556,8 @@ export default function SearchScreen() {
                           <Feather name={m.featherIcon as any} size={18} color={theme.gold} />
                         </View>
                         <View style={styles.momentInfo}>
-                          <Text style={styles.momentLabel}>{m.label}</Text>
-                          <Text style={styles.momentSub}>{m.subtitle}</Text>
+                          <Text style={styles.momentLabel}>{tr(m.label)}</Text>
+                          <Text style={styles.momentSub}>{tr(m.subtitle)}</Text>
                         </View>
                         <Feather name="chevron-right" size={16} color={theme.muted} />
                       </Pressable>
@@ -549,7 +567,7 @@ export default function SearchScreen() {
 
                 {results.songs.length > 0 ? (
                   <View style={styles.songsSectionHeader}>
-                    <Text style={styles.sectionTitle}>Songs ({results.songs.length})</Text>
+                    <Text style={styles.sectionTitle}>{tr("Songs ({count})", { count: results.songs.length })}</Text>
                   </View>
                 ) : null}
               </>
@@ -565,7 +583,7 @@ export default function SearchScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContainer, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Add to Moment & Set</Text>
+            <Text style={styles.modalTitle}>{tr("Add to Moment & Set")}</Text>
             {selectedSong && (
               <View style={styles.modalSongCard}>
                 <View style={styles.modalSongCopy}>
@@ -580,9 +598,9 @@ export default function SearchScreen() {
 
             {suggestedMoments.length > 0 && (
               <>
-                <Text style={styles.modalSectionLabel}>Suggested Moments</Text>
+                <Text style={styles.modalSectionLabel}>{tr("Suggested Moments")}</Text>
                 {suggestedMomentMatches[0]?.reasons.length ? (
-                  <Text style={styles.suggestionReason}>Best fit: {suggestedMomentMatches[0].reasons.join(" • ")}</Text>
+                  <Text style={styles.suggestionReason}>{tr("Best fit: {reasons}", { reasons: suggestedMomentMatches[0].reasons.join(" • ") })}</Text>
                 ) : null}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.momentChipRow}>
                   {suggestedMoments.map((moment) => {
@@ -590,7 +608,7 @@ export default function SearchScreen() {
                     return (
                       <Pressable key={moment.id} onPress={() => handleMomentSelect(moment.id)} style={[styles.momentChip, isSelected && styles.momentChipSelected]}>
                         <Feather name={moment.featherIcon as any} size={13} color={isSelected ? theme.bg : theme.gold} />
-                        <Text style={[styles.momentChipText, isSelected && styles.momentChipTextSelected]}>{moment.label}</Text>
+                        <Text style={[styles.momentChipText, isSelected && styles.momentChipTextSelected]}>{tr(moment.label)}</Text>
                       </Pressable>
                     );
                   })}
@@ -598,7 +616,7 @@ export default function SearchScreen() {
               </>
             )}
 
-            <Text style={styles.modalSectionLabel}>Choose Moment</Text>
+            <Text style={styles.modalSectionLabel}>{tr("Choose Moment")}</Text>
             <ScrollView style={styles.momentList} contentContainerStyle={styles.momentListContent} showsVerticalScrollIndicator={false}>
               {[...fallbackMoments].map((moment) => {
                 const isSelected = selectedMomentId === moment.id;
@@ -608,8 +626,8 @@ export default function SearchScreen() {
                       <Feather name={moment.featherIcon as any} size={16} color={isSelected ? theme.bg : theme.gold} />
                     </View>
                     <View style={styles.modalMomentInfo}>
-                      <Text style={styles.modalMomentLabel}>{moment.label}</Text>
-                      <Text style={styles.modalMomentSubtitle}>{moment.subtitle}</Text>
+                      <Text style={styles.modalMomentLabel}>{tr(moment.label)}</Text>
+                      <Text style={styles.modalMomentSubtitle}>{tr(moment.subtitle)}</Text>
                     </View>
                     <Feather name={isSelected ? "check-circle" : "circle"} size={18} color={isSelected ? theme.gold : theme.muted} />
                   </Pressable>
@@ -617,16 +635,16 @@ export default function SearchScreen() {
               })}
             </ScrollView>
 
-            <Text style={styles.modalSectionLabel}>Create New Set</Text>
+            <Text style={styles.modalSectionLabel}>{tr("Create New Set")}</Text>
             {shouldRecommendNewSet ? (
               <View style={styles.recommendationBanner}>
                 <Feather name="star" size={14} color={theme.gold} />
-                <Text style={styles.recommendationBannerText}>New set recommended</Text>
+                <Text style={styles.recommendationBannerText}>{tr("New set recommended")}</Text>
               </View>
             ) : null}
             <TextInput
               style={styles.modalInput}
-              placeholder="Set name"
+              placeholder={tr("Set name")}
               placeholderTextColor={theme.muted}
               value={newSetName}
               onChangeText={setNewSetName}
@@ -634,20 +652,20 @@ export default function SearchScreen() {
             />
             <Pressable onPress={handleCreateNewSet} style={styles.createSetBtn}>
               <LinearGradient colors={[theme.accent, theme.deepAccent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.createSetBtnGradient}>
-                <Text style={styles.createSetBtnText}>Create set in {selectedMoment?.label ?? "selected moment"}</Text>
+                <Text style={styles.createSetBtnText}>{selectedMoment ? tr("Create set in {moment}", { moment: tr(selectedMoment.label) }) : tr("Create set in selected moment")}</Text>
               </LinearGradient>
             </Pressable>
 
             {selectedMoment && (
               <>
-                <Text style={styles.modalSectionLabel}>Existing Sets in {selectedMoment.label}</Text>
+                <Text style={styles.modalSectionLabel}>{tr("Existing Sets in {moment}", { moment: tr(selectedMoment.label) })}</Text>
                 {smartSetPick && rankedMomentSets.length > 0 && (
                   <Pressable onPress={() => handleAddToExistingSet(smartSetPick.set.id)} style={styles.smartSetCard}>
                     <View style={styles.smartSetCardCopy}>
-                      <Text style={styles.smartSetCardLabel}>Best match</Text>
+                      <Text style={styles.smartSetCardLabel}>{tr("Best match")}</Text>
                       <Text style={styles.smartSetCardTitle}>{smartSetPick.set.name}</Text>
                       <Text style={styles.smartSetCardText}>
-                        {smartSetPick.match.reasons[0] || getConfidenceLabel(smartSetPick.match.confidence)}
+                        {smartSetPick.match.reasons[0] || getConfidenceLabel(smartSetPick.match.confidence, tr)}
                       </Text>
                     </View>
                     <Feather name="arrow-up-right" size={18} color={theme.accent} />
@@ -664,16 +682,16 @@ export default function SearchScreen() {
                       >
                         <View style={styles.existingSetInfo}>
                           <Text style={styles.existingSetName}>{set.name}</Text>
-                          <Text style={styles.existingSetCount}>{set.songs.length} songs</Text>
+                          <Text style={styles.existingSetCount}>{set.songs.length === 1 ? tr("1 song") : tr("{count} songs", { count: set.songs.length })}</Text>
                           <View style={styles.badgeRow}>
                             {!alreadyInSet && smartSetPick?.set.id === set.id ? (
                               <View style={[styles.badge, styles.badgeAccent]}>
-                                <Text style={[styles.badgeText, styles.badgeAccentText]}>Best match</Text>
+                                <Text style={[styles.badgeText, styles.badgeAccentText]}>{tr("Best match")}</Text>
                               </View>
                             ) : null}
                             <View style={[styles.badge, alreadyInSet ? styles.badgeGold : styles.badgeMuted]}>
                               <Text style={[styles.badgeText, alreadyInSet ? styles.badgeGoldText : styles.badgeMutedText]}>
-                                {alreadyInSet ? "Already in set" : getConfidenceLabel(match.confidence)}
+                                {alreadyInSet ? tr("Already in set") : getConfidenceLabel(match.confidence, tr)}
                               </Text>
                             </View>
                           </View>
@@ -686,13 +704,13 @@ export default function SearchScreen() {
                     );
                   })
                 ) : (
-                  <Text style={styles.emptySetText}>No sets yet for this moment. Create the first one above.</Text>
+                  <Text style={styles.emptySetText}>{tr("No sets yet for this moment. Create the first one above.")}</Text>
                 )}
               </>
             )}
 
             <Pressable onPress={closeAddToSetModal} style={styles.modalCancelBtn}>
-              <Text style={styles.modalCancelText}>Cancel</Text>
+              <Text style={styles.modalCancelText}>{tr("Cancel")}</Text>
             </Pressable>
           </View>
         </View>

@@ -3,6 +3,7 @@ import * as Haptics from "expo-haptics";
 import React, { useCallback, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 type Props = {
   onBpmDetected?: (bpm: number) => void;
@@ -15,6 +16,7 @@ const TAP_TIMEOUT_MS = 2500;
 
 export default function BpmTapper({ onBpmDetected, compact = false }: Props) {
   const theme = useTheme();
+  const tr = useTr();
   const [bpm, setBpm] = useState<number | null>(null);
   const [tapCount, setTapCount] = useState(0);
   const intervalsRef = useRef<number[]>([]);
@@ -136,7 +138,7 @@ export default function BpmTapper({ onBpmDetected, compact = false }: Props) {
             color={isActive ? theme.gold : theme.muted}
           />
           <Text style={[styles.tapLabel, isActive && styles.tapLabelActive]}>
-            {tapCount === 0 ? "TAP BPM" : `TAP (${tapCount})`}
+            {tapCount === 0 ? tr("TAP BPM") : tr("TAP ({count})", { count: tapCount })}
           </Text>
         </Pressable>
       </Animated.View>
@@ -148,7 +150,7 @@ export default function BpmTapper({ onBpmDetected, compact = false }: Props) {
         </View>
       ) : isActive ? (
         <Text style={styles.hint}>
-          {tapCount < MIN_TAPS ? `${MIN_TAPS - tapCount} more…` : "Keep tapping"}
+          {tapCount < MIN_TAPS ? tr("{count} more…", { count: MIN_TAPS - tapCount }) : tr("Keep tapping")}
         </Text>
       ) : null}
 

@@ -24,6 +24,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SignInOptions } from "@/components/SignInOptions";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { msg } from "@/constants/ui-strings";
+import { useTr } from "@/hooks/useTr";
 
 function GlowRing({ delay, color }: { delay: number; color: string }) {
   const scale = useSharedValue(0.6);
@@ -82,6 +84,7 @@ function GlowRing({ delay, color }: { delay: number; color: string }) {
 
 export default function SplashRoute() {
   const theme = useTheme();
+  const tr = useTr();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const {
@@ -148,9 +151,9 @@ export default function SplashRoute() {
     }));
 
   const features = [
-    { icon: "star" as const, label: "Smart Recs", sv: f1 },
-    { icon: "youtube" as const, label: "YouTube Links", sv: f2 },
-    { icon: "list" as const, label: "Playlist Builder", sv: f3 },
+    { icon: "star" as const, label: msg("Smart Recs"), sv: f1 },
+    { icon: "youtube" as const, label: msg("YouTube Links"), sv: f2 },
+    { icon: "list" as const, label: msg("Playlist Builder"), sv: f3 },
   ];
 
   return (
@@ -183,12 +186,12 @@ export default function SplashRoute() {
             />
           </View>
           <Text style={styles.appName}>Mosaic Beats</Text>
-          <Text style={styles.appSubtitle}>Multicultural Music Planner</Text>
+          <Text style={styles.appSubtitle}>{tr("Multicultural Music Planner")}</Text>
         </Animated.View>
 
         <Animated.View style={[styles.taglineSection, taglineStyle]}>
           <Text style={styles.tagline}>
-            The perfect soundtrack{"\n"}for every special moment
+            {tr("The perfect soundtrack\nfor every special moment")}
           </Text>
         </Animated.View>
 
@@ -199,7 +202,7 @@ export default function SplashRoute() {
                 <View style={styles.featureIcon}>
                   <Feather name={f.icon} size={18} color={theme.gold} />
                 </View>
-                <Text style={styles.featureLabel}>{f.label}</Text>
+                <Text style={styles.featureLabel}>{tr(f.label)}</Text>
               </Animated.View>
             ))}
           </View>
@@ -211,12 +214,14 @@ export default function SplashRoute() {
               </View>
               <View style={styles.syncCopyWrap}>
                 <Text style={styles.syncTitle}>
-                  {isAuthenticated ? "Cloud sync is on" : "Sync across devices (optional)"}
+                  {isAuthenticated ? tr("Cloud sync is on") : tr("Sync across devices (optional)")}
                 </Text>
                 <Text style={styles.syncCopy}>
                   {isAuthenticated
-                    ? `Connected as ${accountEmail ?? "your account"}. Your sets and preferences are synced.`
-                    : "Sign in to keep your sets, likes and preferences in sync on all your devices. You can also start without an account and sign in later in Settings."}
+                    ? accountEmail
+                      ? tr("Connected as {email}. Your sets and preferences are synced.", { email: accountEmail })
+                      : tr("Connected to your account. Your sets and preferences are synced.")
+                    : tr("Sign in to keep your sets, likes and preferences in sync on all your devices. You can also start without an account and sign in later in Settings.")}
                 </Text>
               </View>
             </View>
@@ -226,7 +231,7 @@ export default function SplashRoute() {
             ) : (
               <View style={styles.syncedPill}>
                 <Feather name="check-circle" size={15} color={theme.gold} />
-                <Text style={styles.syncedPillText}>Cloud sync active</Text>
+                <Text style={styles.syncedPillText}>{tr("Cloud sync active")}</Text>
               </View>
             )}
           </View>
@@ -245,7 +250,7 @@ export default function SplashRoute() {
               end={{ x: 1, y: 0 }}
               style={styles.btnGradient}
             >
-              <Text style={styles.btnText}>{isAuthenticated ? "Get Started" : "Get Started without an account"}</Text>
+              <Text style={styles.btnText}>{isAuthenticated ? tr("Get Started") : tr("Get Started without an account")}</Text>
               <Feather name="arrow-right" size={20} color="#FFFFFF" />
             </LinearGradient>
           </Pressable>

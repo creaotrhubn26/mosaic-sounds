@@ -29,6 +29,7 @@ import { getCultureImage } from "@/constants/cultureImages";
 import { CulturalConsentCard } from "@/components/CulturalConsent";
 import { hasCulturalConsent, isSensitiveEventType } from "@/lib/cultural-consent";
 import { getT } from "@/constants/i18n";
+import { useTr } from "@/hooks/useTr";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { getMomentImage } from "@/constants/images";
@@ -82,6 +83,8 @@ export default function OnboardingScreen() {
   } = useApp();
 
   const t = getT(preferences.appLanguage);
+  // Culture, language and moment names come from constants/data.ts in English.
+  const tr = useTr();
 
   const [step, setStep] = useState(0);
   const [eventType, setEventType] = useState<EventType>(preferences.eventType ?? "wedding");
@@ -301,7 +304,7 @@ export default function OnboardingScreen() {
           />
         </View>
         <Text style={styles.progressLabel}>
-          Step {progressIndex + 1} of {progressSteps}
+          {tr("Step {step} of {total}", { step: progressIndex + 1, total: progressSteps })}
         </Text>
         {showResumedBanner && (
           <Animated.View
@@ -311,7 +314,7 @@ export default function OnboardingScreen() {
           >
             <Feather name="bookmark" size={14} color={theme.gold} />
             <Text style={[styles.resumedBannerText, { color: theme.text }]} numberOfLines={1}>
-              Welcome back — picking up where you left off
+              {tr("Welcome back — picking up where you left off")}
             </Text>
           </Animated.View>
         )}
@@ -354,8 +357,20 @@ export default function OnboardingScreen() {
               <View style={[styles.estimateChip, { borderColor: `${theme.gold}40`, backgroundColor: `${theme.gold}10` }]}>
                 <Feather name="layers" size={13} color={theme.gold} />
                 <Text style={[styles.estimateChipText, { color: theme.text }]} numberOfLines={1}>
-                  We'll auto-build <Text style={{ color: theme.gold }}>{setsToBuild}</Text>{" "}
-                  starter set{setsToBuild === 1 ? "" : "s"} for this event
+                  {(() => {
+                    // The count is highlighted, so split the translated sentence around {count}.
+                    const sentence = setsToBuild === 1
+                      ? tr("We'll auto-build {count} starter set for this event")
+                      : tr("We'll auto-build {count} starter sets for this event");
+                    const [before, after = ""] = sentence.split("{count}");
+                    return (
+                      <>
+                        {before}
+                        <Text style={{ color: theme.gold }}>{setsToBuild}</Text>
+                        {after}
+                      </>
+                    );
+                  })()}
                 </Text>
               </View>
               <View style={styles.eventGrid}>
@@ -456,7 +471,7 @@ export default function OnboardingScreen() {
                         colors={["transparent", "rgba(10,4,5,0.88)"]}
                         style={styles.cultureOverlay}
                       >
-                        <Text style={styles.cultureName} numberOfLines={2}>{c.label}</Text>
+                        <Text style={styles.cultureName} numberOfLines={2}>{tr(c.label)}</Text>
                       </LinearGradient>
                       {selected && (
                         <View style={styles.cultureCheck}>
@@ -478,7 +493,7 @@ export default function OnboardingScreen() {
               <View style={styles.chipGrid}>
                 {LANGUAGES.map((l) => (
                   <Pressable key={l.id} onPress={() => toggleLanguage(l.id)} style={[styles.chip, selectedLanguages.includes(l.id) && styles.chipSelected]}>
-                    <Text style={[styles.chipText, selectedLanguages.includes(l.id) && styles.chipTextSelected]}>{l.label}</Text>
+                    <Text style={[styles.chipText, selectedLanguages.includes(l.id) && styles.chipTextSelected]}>{tr(l.label)}</Text>
                     {selectedLanguages.includes(l.id) && <Feather name="check" size={14} color="#FFFFFF" />}
                   </Pressable>
                 ))}
@@ -558,7 +573,7 @@ export default function OnboardingScreen() {
                           </View>
                         )}
                         <LinearGradient colors={["transparent", "rgba(10,4,5,0.85)"]} style={styles.previewOverlay}>
-                          <Text style={styles.previewLabel}>{moment.label}</Text>
+                          <Text style={styles.previewLabel}>{tr(moment.label)}</Text>
                         </LinearGradient>
                       </Pressable>
                     );

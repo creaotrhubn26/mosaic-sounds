@@ -3,11 +3,13 @@ import * as WebBrowser from "expo-web-browser";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
 import { publishWebAuthResult } from "@/lib/web-auth-bridge";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 WebBrowser.maybeCompleteAuthSession();
 
 export default function SpotifyAuthScreen() {
   const theme = useTheme();
+  const tr = useTr();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
   useEffect(() => {
@@ -34,8 +36,8 @@ export default function SpotifyAuthScreen() {
   return (
     <View style={styles.container}>
       <ActivityIndicator color={theme.gold} size="small" />
-      <Text style={styles.title}>Finishing Spotify connection</Text>
-      <Text style={styles.copy}>You can return to Mosaic Beats if this page does not close automatically.</Text>
+      <Text style={styles.title}>{tr("Finishing Spotify connection")}</Text>
+      <Text style={styles.copy}>{tr("You can return to Mosaic Beats if this page does not close automatically.")}</Text>
     </View>
   );
 }

@@ -9,6 +9,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useTr } from "@/hooks/useTr";
 
 const GOOGLE_G_LOGO = require("@/assets/images/google-g-logo.png");
 
@@ -36,12 +37,13 @@ export function GoogleBrandMark({ framed = false, size = 18 }: GoogleBrandMarkPr
 
 export function GoogleSignInButton({
   busy = false,
-  busyLabel = "Connecting...",
+  busyLabel,
   disabled = false,
-  label = "Continue with Google",
+  label,
   onPress,
   style,
 }: GoogleSignInButtonProps) {
+  const tr = useTr();
   return (
     <Pressable
       accessibilityRole="button"
@@ -54,7 +56,7 @@ export function GoogleSignInButton({
       ]}
     >
       <GoogleBrandMark size={18} />
-      <Text style={styles.buttonText}>{busy ? busyLabel : label}</Text>
+      <Text style={styles.buttonText}>{busy ? busyLabel ?? tr("Connecting...") : label ?? tr("Continue with Google")}</Text>
     </Pressable>
   );
 }

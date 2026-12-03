@@ -4,6 +4,7 @@ import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 const SEEN_KEY_PREFIX = "@mosaicbeats_ftue_seen:";
 
@@ -40,7 +41,7 @@ export function FeatureSpotlight({
   icon = "info",
   title,
   body,
-  ctaLabel = "Got it",
+  ctaLabel,
   enabled = true,
 }: {
   featureKey: string;
@@ -51,8 +52,10 @@ export function FeatureSpotlight({
   enabled?: boolean;
 }) {
   const theme = useTheme();
+  const tr = useTr();
   const styles = makeStyles(theme);
   const [visible, setVisible] = useState(false);
+  const cta = ctaLabel ?? tr("Got it");
 
   useEffect(() => {
     if (!enabled) return;
@@ -91,9 +94,9 @@ export function FeatureSpotlight({
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={dismiss}
-          accessibilityLabel="Dismiss tip"
+          accessibilityLabel={tr("Dismiss tip")}
           accessibilityRole="button"
-          accessibilityHint="Closes this introduction"
+          accessibilityHint={tr("Closes this introduction")}
         />
         <View style={styles.card}>
           <View style={[styles.iconWrap, { backgroundColor: `${theme.gold}22` }]}>
@@ -105,9 +108,9 @@ export function FeatureSpotlight({
             onPress={dismiss}
             style={styles.cta}
             accessibilityRole="button"
-            accessibilityLabel={ctaLabel}
+            accessibilityLabel={cta}
           >
-            <Text style={styles.ctaText}>{ctaLabel}</Text>
+            <Text style={styles.ctaText}>{cta}</Text>
           </Pressable>
         </View>
       </View>

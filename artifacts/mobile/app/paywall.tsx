@@ -17,25 +17,25 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { getPrivacyPolicyUrl, getTermsUrl, openLegalPage } from "@/lib/legal";
 import { useSubscription } from "@/lib/revenuecat";
-import { makeTr } from "@/constants/ui-strings";
+import { makeTr, msg } from "@/constants/ui-strings";
 import { useApp } from "@/context/AppContext";
 
 const FEATURES_FREE = [
-  { label: "Browse all moments & songs", included: true },
-  { label: "Save up to 1 playlist set", included: true },
-  { label: "Unlimited playlist sets", included: false },
-  { label: "DJ Mode", included: false },
-  { label: "Cloud sync across devices", included: false },
-  { label: "Export to Spotify / YouTube", included: false },
+  { label: msg("Browse all moments & songs"), included: true },
+  { label: msg("Save up to 1 playlist set"), included: true },
+  { label: msg("Unlimited playlist sets"), included: false },
+  { label: msg("DJ Mode"), included: false },
+  { label: msg("Cloud sync across devices"), included: false },
+  { label: msg("Export to Spotify / YouTube"), included: false },
 ];
 
 const FEATURES_PRO = [
-  { label: "Browse all moments & songs", included: true },
-  { label: "Unlimited playlist sets", included: true },
-  { label: "DJ Mode", included: true },
-  { label: "Cloud sync across devices", included: true },
-  { label: "Export to Spotify / YouTube", included: true },
-  { label: "Priority support", included: true },
+  { label: msg("Browse all moments & songs"), included: true },
+  { label: msg("Unlimited playlist sets"), included: true },
+  { label: msg("DJ Mode"), included: true },
+  { label: msg("Cloud sync across devices"), included: true },
+  { label: msg("Export to Spotify / YouTube"), included: true },
+  { label: msg("Priority support"), included: true },
 ];
 
 type PkgKey = "monthly" | "annual" | "wedding";
@@ -47,9 +47,9 @@ const PACKAGE_LOOKUP: Record<PkgKey, string> = {
 };
 
 const PLAN_INFO: Record<PkgKey, { title: string; badge?: string; description: string }> = {
-  monthly: { title: "Pro Monthly", description: "Billed every month. Cancel anytime." },
-  annual: { title: "Pro Annual", badge: "Best value", description: "Billed once per year. Save ~30%." },
-  wedding: { title: "Wedding Pack", badge: "One-time", description: "One-time purchase. No subscription — it does not renew." },
+  monthly: { title: msg("Pro Monthly"), description: msg("Billed every month. Cancel anytime.") },
+  annual: { title: msg("Pro Annual"), badge: msg("Best value"), description: msg("Billed once per year. Save ~30%.") },
+  wedding: { title: msg("Wedding Pack"), badge: msg("One-time"), description: msg("One-time purchase. No subscription — it does not renew.") },
 };
 
 // Minimal shape of a RevenueCat package we read for pricing and billing terms.
@@ -62,12 +62,12 @@ type StorePackage = {
 };
 
 const PERIOD_LABELS: Record<string, string> = {
-  P1W: "week",
-  P1M: "month",
-  P2M: "2 months",
-  P3M: "3 months",
-  P6M: "6 months",
-  P1Y: "year",
+  P1W: msg("week"),
+  P1M: msg("month"),
+  P2M: msg("2 months"),
+  P3M: msg("3 months"),
+  P6M: msg("6 months"),
+  P1Y: msg("year"),
 };
 
 // Billing terms come from the store product itself, so the paywall can never describe a
@@ -79,7 +79,7 @@ function getBillingTerms(pkg: StorePackage | undefined): { renews: boolean; peri
   return { renews, period: period ? PERIOD_LABELS[period] ?? period : null };
 }
 
-const STORE_ACCOUNT = Platform.OS === "android" ? "Google Play account" : "Apple ID";
+const STORE_ACCOUNT = Platform.OS === "android" ? msg("Google Play account") : msg("Apple ID");
 
 export default function PaywallScreen() {
   const theme = useTheme();
@@ -119,7 +119,7 @@ export default function PaywallScreen() {
     const pkg = getPackage(key);
     if (!pkg) return "—";
     const { renews, period } = getBillingTerms(pkg);
-    return renews && period ? `${pkg.product.priceString} / ${tr(period)}` : pkg.product.priceString;
+    return renews && period ? tr("{price} / {period}", { price: pkg.product.priceString, period: tr(period) }) : pkg.product.priceString;
   }
 
   function planInfoFor(key: PkgKey) {
@@ -129,7 +129,7 @@ export default function PaywallScreen() {
       return {
         ...info,
         badge: undefined,
-        description: tr("Full Pro access, billed every {period}. Renews automatically until you cancel.", { period: tr(period ?? "period") }),
+        description: tr("Full Pro access, billed every {period}. Renews automatically until you cancel.", { period: tr(period ?? msg("period")) }),
       };
     }
     return info;
@@ -141,26 +141,29 @@ export default function PaywallScreen() {
   const selectedTerms = selectedPackage
     ? getBillingTerms(selectedPackage)
     : selected === "monthly"
-      ? { renews: true, period: "month" }
+      ? { renews: true, period: msg("month") }
       : selected === "annual"
-        ? { renews: true, period: "year" }
+        ? { renews: true, period: msg("year") }
         : null;
   const billingDisclosure = !selectedTerms
     ? null
     : selectedTerms.renews
-    ? tr(
-        selectedTerms.period
-          ? "Payment is charged to your {account} when you confirm the purchase. The subscription renews automatically every {period} at the same price unless you cancel at least 24 hours before the end of the current period; renewal is charged within 24 hours before the period ends. Manage or cancel it in your {account} settings."
-          : "Payment is charged to your {account} when you confirm the purchase. The subscription renews automatically at the same price unless you cancel at least 24 hours before the end of the current period; renewal is charged within 24 hours before the period ends. Manage or cancel it in your {account} settings.",
-        { account: tr(STORE_ACCOUNT), period: tr(selectedTerms.period ?? "") },
-      )
+    ? selectedTerms.period
+      ? tr(
+          "Payment is charged to your {account} when you confirm the purchase. The subscription renews automatically every {period} at the same price unless you cancel at least 24 hours before the end of the current period; renewal is charged within 24 hours before the period ends. Manage or cancel it in your {account} settings.",
+          { account: tr(STORE_ACCOUNT), period: tr(selectedTerms.period) },
+        )
+      : tr(
+          "Payment is charged to your {account} when you confirm the purchase. The subscription renews automatically at the same price unless you cancel at least 24 hours before the end of the current period; renewal is charged within 24 hours before the period ends. Manage or cancel it in your {account} settings.",
+          { account: tr(STORE_ACCOUNT) },
+        )
     : tr("One-time payment charged to your {account} when you confirm the purchase. This is not a subscription and does not renew.", { account: tr(STORE_ACCOUNT) });
 
   function handleSelectPlan() {
     const pkg = getPackage(selected);
     if (!pkg) return;
     setConfirmPkg(pkg);
-    setConfirmLabel(`${tr(PLAN_INFO[selected].title)} — ${priceFor(selected)}`);
+    setConfirmLabel(tr("{plan} — {price}", { plan: tr(PLAN_INFO[selected].title), price: priceFor(selected) }));
     setConfirmVisible(true);
   }
 

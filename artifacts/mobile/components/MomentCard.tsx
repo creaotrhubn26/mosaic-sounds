@@ -10,6 +10,7 @@ import Animated, {
 import { WeddingMoment } from "@/constants/data";
 import { getMomentImage } from "@/constants/images";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 type Props = {
   moment: WeddingMoment;
@@ -31,6 +32,7 @@ export function MomentCard({
   cardAspectRatio = 1,
 }: Props) {
   const theme = useTheme();
+  const tr = useTr();
   const styles = useMemo(() => makeStyles(theme, compact), [theme, compact]);
   const scale = useSharedValue(1);
 
@@ -81,8 +83,8 @@ export function MomentCard({
           )}
 
           <View style={styles.textArea}>
-            <Text style={styles.label} numberOfLines={compact ? 2 : 1}>{moment.label}</Text>
-            <Text style={styles.subtitle} numberOfLines={1}>{moment.subtitle}</Text>
+            <Text style={styles.label} numberOfLines={compact ? 2 : 1}>{tr(moment.label)}</Text>
+            <Text style={styles.subtitle} numberOfLines={1}>{tr(moment.subtitle)}</Text>
           </View>
         </LinearGradient>
       </Pressable>

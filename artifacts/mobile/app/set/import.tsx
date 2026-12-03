@@ -8,6 +8,7 @@ import { SONG_DATABASE, WEDDING_MOMENTS } from "@/constants/data";
 import type { Song } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 type CompactPayload = {
   n: string;             // set name
@@ -58,6 +59,7 @@ function rehydrateSongs(items: CompactPayload["s"]): Song[] {
 
 export default function ImportSetScreen() {
   const theme = useTheme();
+  const tr = useTr();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
   const { d } = useLocalSearchParams<{ d?: string }>();
@@ -76,13 +78,13 @@ export default function ImportSetScreen() {
     const exists = sets.some((s) => s.name === payload.n);
     if (exists) {
       Alert.alert(
-        "Set already exists",
-        `You already have a set named "${payload.n}". Import again as a copy?`,
+        tr("Set already exists"),
+        tr("You already have a set named \"{name}\". Import again as a copy?", { name: payload.n }),
         [
-          { text: "Cancel", style: "cancel", onPress: () => router.back() },
+          { text: tr("Cancel"), style: "cancel", onPress: () => router.back() },
           {
-            text: "Import as copy",
-            onPress: () => doImport(`${payload.n} (copy)`),
+            text: tr("Import as copy"),
+            onPress: () => doImport(tr("{name} (copy)", { name: payload.n })),
           },
         ],
       );
@@ -106,32 +108,35 @@ export default function ImportSetScreen() {
     return (
       <View style={[styles.container, { paddingTop: insets.top + 24 }]}>
         <Feather name="alert-triangle" size={36} color={theme.gold} accessibilityRole="image" />
-        <Text style={styles.title}>Invalid set link</Text>
+        <Text style={styles.title}>{tr("Invalid set link")}</Text>
         <Text style={styles.body}>
-          This QR code couldn't be decoded. It may be damaged, from an older app version, or not a Mosaic Beats set.
+          {tr("This QR code couldn't be decoded. It may be damaged, from an older app version, or not a Mosaic Beats set.")}
         </Text>
         <Pressable
           onPress={() => router.back()}
           style={styles.btn}
           accessibilityRole="button"
-          accessibilityLabel="Back to previous screen"
+          accessibilityLabel={tr("Back to previous screen")}
         >
-          <Text style={styles.btnText}>Back</Text>
+          <Text style={styles.btnText}>{tr("Back")}</Text>
         </Pressable>
       </View>
     );
   }
 
-  const momentLabel = WEDDING_MOMENTS.find((m) => m.id === payload.m)?.label ?? payload.m;
+  const momentMatch = WEDDING_MOMENTS.find((m) => m.id === payload.m);
+  const momentLabel = momentMatch ? tr(momentMatch.label) : payload.m;
 
   return (
     <ScrollView contentContainerStyle={[styles.container, { paddingTop: insets.top + 24 }]}>
       <Feather name="download" size={36} color={theme.gold} accessibilityRole="image" />
-      <Text style={styles.title}>{busy ? "Importing…" : "Set imported"}</Text>
+      <Text style={styles.title}>{busy ? tr("Importing…") : tr("Set imported")}</Text>
       <Text style={styles.body}>
         <Text style={{ color: theme.text, fontFamily: "Poppins_600SemiBold" }}>{payload.n}</Text>
         {"\n"}
-        {payload.s.length} songs · {momentLabel}
+        {payload.s.length === 1
+          ? tr("1 song · {moment}", { moment: momentLabel })
+          : tr("{count} songs · {moment}", { count: payload.s.length, moment: momentLabel })}
       </Text>
       {busy && <ActivityIndicator color={theme.accent} style={{ marginTop: 16 }} />}
     </ScrollView>

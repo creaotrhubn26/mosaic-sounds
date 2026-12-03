@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 type Props = {
   energyScores: number[];
@@ -9,6 +10,7 @@ type Props = {
 
 export function EnergyArcChart({ energyScores, height = 60 }: Props) {
   const theme = useTheme();
+  const tr = useTr();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
   if (energyScores.length === 0) return null;
@@ -47,15 +49,15 @@ export function EnergyArcChart({ energyScores, height = 60 }: Props) {
       <View style={styles.legend}>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: theme.accent }]} />
-          <Text style={styles.legendText}>High</Text>
+          <Text style={styles.legendText}>{tr("High")}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: theme.gold }]} />
-          <Text style={styles.legendText}>Mid</Text>
+          <Text style={styles.legendText}>{tr("Mid")}</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: "#4A90D9" }]} />
-          <Text style={styles.legendText}>Chill</Text>
+          <Text style={styles.legendText}>{tr("Chill")}</Text>
         </View>
       </View>
     </View>

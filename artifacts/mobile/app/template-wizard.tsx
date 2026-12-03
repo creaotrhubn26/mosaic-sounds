@@ -15,22 +15,25 @@ import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getMomentsForEventType, type EventType, type WeddingMoment } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
+import { msg } from "@/constants/ui-strings";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 const EVENT_TEMPLATES: { id: EventType; emoji: string; label: string; desc: string; color: string }[] = [
-  { id: "wedding",    emoji: "💍", label: "Wedding",       desc: "Full-day ceremony + reception",  color: "#C8102E" },
-  { id: "mehendi",   emoji: "🌿", label: "Mehendi",       desc: "Ritual, music & women's celebration", color: "#5CB85C" },
-  { id: "sangeet",   emoji: "🎶", label: "Sangeet",       desc: "Dance, music & family performances", color: "#9B59B6" },
-  { id: "nikkah",    emoji: "☪️", label: "Nikkah",        desc: "Islamic ceremony & Walima",       color: "#4A90D9" },
-  { id: "birthday",  emoji: "🎂", label: "Birthday",      desc: "Celebrate with friends & family", color: "#E67E22" },
-  { id: "sweet16",   emoji: "🎀", label: "Sweet 16",      desc: "16th birthday celebration",       color: "#E74C3C" },
-  { id: "corporate", emoji: "💼", label: "Corporate",     desc: "Professional event",              color: "#1ABC9C" },
-  { id: "party",     emoji: "🎉", label: "Party",         desc: "Open celebration for everyone",   color: "#D4A017" },
-  { id: "graduation",emoji: "🎓", label: "Graduation",    desc: "Academic achievement celebration",color: "#4A90D9" },
+  { id: "wedding",    emoji: "💍", label: msg("Wedding"),       desc: msg("Full-day ceremony + reception"),  color: "#C8102E" },
+  { id: "mehendi",   emoji: "🌿", label: msg("Mehendi"),       desc: msg("Ritual, music & women's celebration"), color: "#5CB85C" },
+  { id: "sangeet",   emoji: "🎶", label: msg("Sangeet"),       desc: msg("Dance, music & family performances"), color: "#9B59B6" },
+  { id: "nikkah",    emoji: "☪️", label: msg("Nikkah"),        desc: msg("Islamic ceremony & Walima"),       color: "#4A90D9" },
+  { id: "birthday",  emoji: "🎂", label: msg("Birthday"),      desc: msg("Celebrate with friends & family"), color: "#E67E22" },
+  { id: "sweet16",   emoji: "🎀", label: msg("Sweet 16"),      desc: msg("16th birthday celebration"),       color: "#E74C3C" },
+  { id: "corporate", emoji: "💼", label: msg("Corporate"),     desc: msg("Professional event"),              color: "#1ABC9C" },
+  { id: "party",     emoji: "🎉", label: msg("Party"),         desc: msg("Open celebration for everyone"),   color: "#D4A017" },
+  { id: "graduation",emoji: "🎓", label: msg("Graduation"),    desc: msg("Academic achievement celebration"),color: "#4A90D9" },
 ];
 
 export default function TemplateWizardScreen() {
   const theme = useTheme();
+  const tr = useTr();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { createSet } = useApp();
   const { top: topPad } = useSafeAreaInsets();
@@ -53,7 +56,7 @@ export default function TemplateWizardScreen() {
     setCreating(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     for (const m of moments) {
-      createSet(`${selected.label} — ${m.label}`, m.id, []);
+      createSet(`${tr(selected.label)} — ${tr(m.label)}`, m.id, []);
     }
     setCreating(false);
     router.replace("/(tabs)/my-sets");
@@ -73,10 +76,14 @@ export default function TemplateWizardScreen() {
         </Pressable>
         <View style={{ flex: 1, paddingHorizontal: 12 }}>
           <Text style={styles.headerTitle}>
-            {step === "pick" ? "Event Templates" : selected?.label ?? ""}
+            {step === "pick" ? tr("Event Templates") : selected ? tr(selected.label) : ""}
           </Text>
           <Text style={styles.headerSub}>
-            {step === "pick" ? "Pick a template to start planning" : `${moments.length} moments pre-filled`}
+            {step === "pick"
+              ? tr("Pick a template to start planning")
+              : moments.length === 1
+                ? tr("1 moment pre-filled")
+                : tr("{count} moments pre-filled", { count: moments.length })}
           </Text>
         </View>
       </View>
@@ -94,12 +101,14 @@ export default function TemplateWizardScreen() {
                 <View style={styles.templateTop}>
                   <Text style={styles.templateEmoji}>{tmpl.emoji}</Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.templateLabel}>{tmpl.label}</Text>
-                    <Text style={styles.templateDesc}>{tmpl.desc}</Text>
+                    <Text style={styles.templateLabel}>{tr(tmpl.label)}</Text>
+                    <Text style={styles.templateDesc}>{tr(tmpl.desc)}</Text>
                   </View>
                   <View style={[styles.momentCountBadge, { backgroundColor: `${tmpl.color}20` }]}>
                     <Text style={[styles.momentCountText, { color: tmpl.color }]}>
-                      {getMomentsForEventType(tmpl.id).length} moments
+                      {getMomentsForEventType(tmpl.id).length === 1
+                        ? tr("1 moment")
+                        : tr("{count} moments", { count: getMomentsForEventType(tmpl.id).length })}
                     </Text>
                   </View>
                 </View>
@@ -112,7 +121,7 @@ export default function TemplateWizardScreen() {
         <Animated.View entering={FadeIn.duration(300)} style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={styles.previewList} showsVerticalScrollIndicator={false}>
             <Text style={styles.previewHeadline}>
-              This template creates {moments.length} empty sets — one for each moment. Add songs later from the moment screens.
+              {tr("This template creates {count} empty sets — one for each moment. Add songs later from the moment screens.", { count: moments.length })}
             </Text>
             {moments.map((m, i) => (
               <Animated.View key={m.id} entering={FadeInDown.delay(i * 40).duration(250)} style={styles.momentRow}>
@@ -120,8 +129,8 @@ export default function TemplateWizardScreen() {
                   <Text style={[styles.momentNumText, { color: selected?.color ?? theme.accent }]}>{i + 1}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.momentLabel}>{m.label}</Text>
-                  {m.description ? <Text style={styles.momentDesc} numberOfLines={1}>{m.description}</Text> : null}
+                  <Text style={styles.momentLabel}>{tr(m.label)}</Text>
+                  {m.description ? <Text style={styles.momentDesc} numberOfLines={1}>{tr(m.description)}</Text> : null}
                 </View>
                 <Feather name="plus-circle" size={16} color={theme.muted} />
               </Animated.View>
@@ -139,7 +148,7 @@ export default function TemplateWizardScreen() {
             >
               <Feather name="check-circle" size={18} color="#FFFFFF" />
               <Text style={styles.ctaBtnText}>
-                {creating ? "Creating…" : `Use ${selected?.label} Template`}
+                {creating ? tr("Creating…") : tr("Use {event} Template", { event: selected ? tr(selected.label) : "" })}
               </Text>
             </TouchableOpacity>
           </View>

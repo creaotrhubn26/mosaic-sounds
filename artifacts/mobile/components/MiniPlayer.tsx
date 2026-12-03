@@ -9,6 +9,7 @@ import { useAlbumArt } from "@/lib/album-art";
 import { songThumbnailUri, youTubeUrlForSong } from "@/lib/song-overrides";
 import { usePlayback } from "@/context/PlaybackContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 function formatTime(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -21,6 +22,7 @@ export function MiniPlayer() {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
+  const tr = useTr();
   // Typed routes narrow useSegments() to the current route's tuple; this component renders
   // on every route, so read the segments as plain strings.
   const segments = useSegments() as string[];
@@ -83,7 +85,7 @@ export function MiniPlayer() {
               {currentSong.title}
             </Text>
             <Text style={styles.meta}>
-              {status === "loading" ? "Loading preview..." : currentSourceLabel ?? "Preview"}
+              {status === "loading" ? tr("Loading preview...") : currentSourceLabel ? tr(currentSourceLabel) : tr("Preview")}
             </Text>
           </View>
           <Text style={styles.artist} numberOfLines={1}>
@@ -103,7 +105,7 @@ export function MiniPlayer() {
               style={styles.attribution}
               numberOfLines={1}
             >
-              Preview courtesy of Apple Music · Listen on Apple Music ↗
+              {tr("Preview courtesy of Apple Music · Listen on Apple Music ↗")}
             </Text>
           ) : null}
         </View>

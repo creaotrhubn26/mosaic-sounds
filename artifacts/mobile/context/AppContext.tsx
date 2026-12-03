@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Platform } from "react-native";
 import { SONG_DATABASE, getRecommendations } from "@/constants/data";
 import type { Song } from "@/constants/data";
+import { makeTr, msg } from "@/constants/ui-strings";
 import { buildConsentRecord, withoutCulturalData } from "@/lib/cultural-consent";
 import {
   deleteAccountOnServer,
@@ -439,23 +440,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const labelByEvent: Record<string, string> = {
-        wedding: "Your wedding",
-        birthday: "Your birthday party",
-        corporate: "Your event",
-        party: "Your party",
-        mehendi: "Your Mehendi",
-        sangeet: "Your Sangeet",
-        nikkah: "Your Nikkah",
-        sweet16: "Your Sweet 16",
-        graduation: "Your graduation party",
+        wedding: msg("Your wedding"),
+        birthday: msg("Your birthday party"),
+        corporate: msg("Your event"),
+        party: msg("Your party"),
+        mehendi: msg("Your Mehendi"),
+        sangeet: msg("Your Sangeet"),
+        nikkah: msg("Your Nikkah"),
+        sweet16: msg("Your Sweet 16"),
+        graduation: msg("Your graduation party"),
       };
-      const eventLabel = labelByEvent[preferences.eventType ?? "wedding"] ?? "Your event";
+      const tr = makeTr(preferences.appLanguage);
+      const eventLabel = tr(labelByEvent[preferences.eventType ?? "wedding"] ?? msg("Your event"));
       await scheduleEventDayBeforeReminder(dateStr, {
         eventLabel,
         setCount: appStateRef.current.sets.length,
+        tr,
       });
     })();
-  }, [isLoaded, preferences.weddingDate, preferences.eventType]);
+  }, [isLoaded, preferences.weddingDate, preferences.eventType, preferences.appLanguage]);
 
   useEffect(() => {
     if (!isClerkLoaded || hasBootstrapped.current) return;
@@ -603,7 +606,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const duplicateSet = useCallback(
     (id: string): WeddingSet => {
       const original = appStateRef.current.sets.find((set) => set.id === id);
-      if (!original) throw new Error("Set not found");
+      if (!original) throw new Error(msg("Set not found"));
 
       const copy: WeddingSet = {
         ...original,
@@ -624,7 +627,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const set1 = appStateRef.current.sets.find((set) => set.id === setId1);
       const set2 = appStateRef.current.sets.find((set) => set.id === setId2);
 
-      if (!set1 || !set2) throw new Error("Set not found");
+      if (!set1 || !set2) throw new Error(msg("Set not found"));
 
       const seenIds = new Set<string>();
       const mergedSongs: Song[] = [];
@@ -1056,7 +1059,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (startFlow: () => Promise<{ createdSessionId?: string | null; setActive?: (params: { session: string }) => Promise<void> } | undefined>) => {
       const activeClientId = clientIdRef.current;
       if (!activeClientId) {
-        throw new Error("App is still loading");
+        throw new Error(msg("App is still loading"));
       }
 
       setIsAuthBusy(true);
@@ -1099,7 +1102,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const isAppleSignInAvailable = Platform.OS === "ios";
 
   const signInWithApple = useCallback(async () => {
-    if (Platform.OS !== "ios") throw new Error("Sign in with Apple is only available on iPhone and iPad");
+    if (Platform.OS !== "ios") throw new Error(msg("Sign in with Apple is only available on iPhone and iPad"));
     try {
       await runSignIn(() => clerkRef.current.startAppleAuthenticationFlow());
     } catch (error) {
@@ -1114,7 +1117,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logoutAccount = useCallback(async () => {
     const activeClientId = clientIdRef.current;
     if (!activeClientId) {
-      throw new Error("App is still loading");
+      throw new Error(msg("App is still loading"));
     }
 
     setIsAuthBusy(true);
@@ -1150,7 +1153,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const deleteAccount = useCallback(async () => {
     const activeClientId = clientIdRef.current;
     if (!activeClientId) {
-      throw new Error("App is still loading");
+      throw new Error(msg("App is still loading"));
     }
 
     setIsAuthBusy(true);

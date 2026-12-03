@@ -19,8 +19,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SONG_DATABASE, WEDDING_MOMENTS, getRecommendations } from "@/constants/data";
+import { msg } from "@/constants/ui-strings";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 import { useLazySongThumbnails } from "@/lib/lazy-song-thumbnails";
 import { SongCard } from "@/components/SongCard";
 import { ShimmerSongCard } from "@/components/ui/ShimmerCard";
@@ -28,11 +30,11 @@ import { getMomentImage } from "@/constants/images";
 import type { Song } from "@/constants/data";
 
 const BPM_RANGES = [
-  { label: "Any", min: 0, max: 999 },
-  { label: "Slow <80", min: 0, max: 79 },
-  { label: "Mid 80–110", min: 80, max: 110 },
-  { label: "Fast 110–130", min: 110, max: 130 },
-  { label: "Hype 130+", min: 130, max: 999 },
+  { label: msg("Any"), min: 0, max: 999 },
+  { label: msg("Slow <80"), min: 0, max: 79 },
+  { label: msg("Mid 80–110"), min: 80, max: 110 },
+  { label: msg("Fast 110–130"), min: 110, max: 130 },
+  { label: msg("Hype 130+"), min: 130, max: 999 },
 ];
 
 type SortMode = "recommended" | "energy" | "dhol";
@@ -48,6 +50,7 @@ export default function MomentDetailScreen() {
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const tr = useTr();
   const {
     preferences, sets, createSet, addSongToSet, toggleLike, isLiked, isLoaded,
     markAsPlayed, unmarkAsPlayed, isPlayed, customMoments,
@@ -138,7 +141,7 @@ export default function MomentDetailScreen() {
   const isSongSelected = (songId: string) => !!selectedSongs.find((s) => s.id === songId);
 
   const handleAddToSet = () => {
-    if (selectedSongs.length === 0) { Alert.alert("No songs selected", "Tap the + on songs to select them."); return; }
+    if (selectedSongs.length === 0) { Alert.alert(tr("No songs selected"), tr("Tap the + on songs to select them.")); return; }
     setShowAddToSet(true);
   };
 
@@ -150,7 +153,7 @@ export default function MomentDetailScreen() {
   };
 
   const handleCreateNewSet = () => {
-    if (!newSetName.trim()) { Alert.alert("Name required", "Please give your set a name."); return; }
+    if (!newSetName.trim()) { Alert.alert(tr("Name required"), tr("Please give your set a name.")); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const newSet = createSet(newSetName.trim(), id!, selectedSongs);
     setShowAddToSet(false);
@@ -168,7 +171,7 @@ export default function MomentDetailScreen() {
   };
 
   if (!moment) {
-    return <View style={styles.notFound}><Text style={styles.notFoundText}>Moment not found</Text></View>;
+    return <View style={styles.notFound}><Text style={styles.notFoundText}>{tr("Moment not found")}</Text></View>;
   }
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
@@ -181,27 +184,27 @@ export default function MomentDetailScreen() {
       </ImageBackground>
 
       <View style={[styles.header, { paddingTop: topPad + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={tr("Back")}>
           <Feather name="arrow-left" size={22} color={theme.text} />
         </Pressable>
         <View style={styles.headerTitle}>
           <View style={styles.momentNameRow}>
-            <Text style={styles.momentName}>{moment.label}</Text>
+            <Text style={styles.momentName}>{tr(moment.label)}</Text>
             {mData.completed && <Feather name="check-circle" size={16} color={theme.gold} />}
           </View>
           <Text style={styles.momentSub}>
-            {"energyProfile" in moment ? moment.energyProfile : moment.subtitle}
-            {mData.durationMin ? `  ·  ${mData.durationMin} min` : ""}
+            {"energyProfile" in moment ? tr(moment.energyProfile) : tr(moment.subtitle)}
+            {mData.durationMin ? `  ·  ${tr("{count} min", { count: mData.durationMin })}` : ""}
           </Text>
         </View>
         <View style={styles.headerRight}>
-          <Pressable onPress={() => setShowNotes(true)} style={styles.headerIconBtn}>
+          <Pressable onPress={() => setShowNotes(true)} style={styles.headerIconBtn} accessibilityRole="button" accessibilityLabel={tr("Moment Notes")}>
             <Feather name="file-text" size={17} color={mData.notes ? theme.gold : theme.textSecondary} />
           </Pressable>
           {selectedSongs.length > 0 && (
             <Pressable onPress={handleAddToSet} style={styles.addToSetBtn}>
               <LinearGradient colors={[theme.accent, theme.deepAccent]} style={styles.addToSetGradient}>
-                <Text style={styles.addToSetText}>Add {selectedSongs.length}</Text>
+                <Text style={styles.addToSetText}>{tr("Add {count}", { count: selectedSongs.length })}</Text>
                 <Feather name="plus" size={16} color="#FFFFFF" />
               </LinearGradient>
             </Pressable>
@@ -213,14 +216,14 @@ export default function MomentDetailScreen() {
         <Feather name="search" size={16} color={theme.muted} style={styles.searchIcon} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search songs or artists..."
+          placeholder={tr("Search songs or artists...")}
           placeholderTextColor={theme.muted}
           value={searchQuery}
           onChangeText={setSearchQuery}
           returnKeyType="search"
         />
         {searchQuery.length > 0 && (
-          <Pressable onPress={() => setSearchQuery("")} style={styles.searchClear}>
+          <Pressable onPress={() => setSearchQuery("")} style={styles.searchClear} accessibilityRole="button" accessibilityLabel={tr("Clear search")}>
             <Feather name="x" size={14} color={theme.muted} />
           </Pressable>
         )}
@@ -231,7 +234,7 @@ export default function MomentDetailScreen() {
           {(["recommended", "energy", "dhol"] as SortMode[]).map((mode) => {
             const active = sortMode === mode;
             const iconName = mode === "recommended" ? "auto-awesome" : mode === "energy" ? "bolt" : "music-note";
-            const label = mode === "recommended" ? "Match" : mode === "energy" ? "Energy" : hasDholCulture ? "Dhol" : "Rhythm";
+            const label = mode === "recommended" ? tr("Match") : mode === "energy" ? tr("Energy") : hasDholCulture ? tr("Dhol") : tr("Rhythm");
             return (
               <Pressable
                 key={mode}
@@ -254,7 +257,7 @@ export default function MomentDetailScreen() {
               onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setBpmRangeIdx(i); }}
               style={[styles.controlChip, bpmRangeIdx === i && styles.bpmChipActive]}
             >
-              <Text style={[styles.controlChipText, bpmRangeIdx === i && styles.bpmChipTextActive]}>{r.label}</Text>
+              <Text style={[styles.controlChipText, bpmRangeIdx === i && styles.bpmChipTextActive]}>{tr(r.label)}</Text>
             </Pressable>
           ))}
 
@@ -262,7 +265,7 @@ export default function MomentDetailScreen() {
 
           {filterTags.length > 0 && (
             <Pressable onPress={() => setActiveTag(null)} style={[styles.controlChip, !activeTag && styles.filterChipActive]}>
-              <Text style={[styles.controlChipText, !activeTag && styles.filterChipTextActive]}>All Tags</Text>
+              <Text style={[styles.controlChipText, !activeTag && styles.filterChipTextActive]}>{tr("All Tags")}</Text>
             </Pressable>
           )}
           {filterTags.map((tag) => (
@@ -285,7 +288,7 @@ export default function MomentDetailScreen() {
           style={[styles.toggleChip, hiddenGemsOnly && styles.toggleChipActive]}
         >
           <Feather name="star" size={12} color={hiddenGemsOnly ? theme.gold : theme.muted} />
-          <Text style={[styles.toggleChipText, hiddenGemsOnly && { color: theme.gold }]}>Hidden Gems</Text>
+          <Text style={[styles.toggleChipText, hiddenGemsOnly && { color: theme.gold }]}>{tr("Hidden Gems")}</Text>
         </Pressable>
         <Pressable
           onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); updateMomentData(id!, { completed: !mData.completed }); }}
@@ -293,17 +296,17 @@ export default function MomentDetailScreen() {
         >
           <Feather name={mData.completed ? "check-circle" : "circle"} size={12} color={mData.completed ? theme.gold : theme.muted} />
           <Text style={[styles.toggleChipText, mData.completed && { color: theme.gold }]}>
-            {mData.completed ? "Planned ✓" : "Mark Planned"}
+            {mData.completed ? tr("Planned ✓") : tr("Mark Planned")}
           </Text>
         </Pressable>
         <Pressable onPress={() => setShowDurationEdit(true)} style={styles.toggleChip}>
           <Feather name="clock" size={12} color={theme.muted} />
-          <Text style={styles.toggleChipText}>{mData.durationMin ? `${mData.durationMin} min` : "Set Duration"}</Text>
+          <Text style={styles.toggleChipText}>{mData.durationMin ? tr("{count} min", { count: mData.durationMin }) : tr("Set Duration")}</Text>
         </Pressable>
         {filtered.length > 0 && (
           <Pressable onPress={handleAddAll} style={[styles.toggleChip, styles.addAllChip]}>
             <Feather name="plus-circle" size={12} color={theme.accent} />
-            <Text style={[styles.toggleChipText, { color: theme.accent }]}>Add All ({filtered.length})</Text>
+            <Text style={[styles.toggleChipText, { color: theme.accent }]}>{tr("Add All ({count})", { count: filtered.length })}</Text>
           </Pressable>
         )}
       </View>
@@ -329,14 +332,14 @@ export default function MomentDetailScreen() {
             <View style={styles.empty}>
               <Feather name="music" size={40} color={theme.muted} />
               <Text style={styles.emptyText}>
-                {searchQuery ? `No results for "${searchQuery}"` : "No songs match this filter"}
+                {searchQuery ? tr("No results for \"{query}\"", { query: searchQuery }) : tr("No songs match this filter")}
               </Text>
             </View>
           }
           ListFooterComponent={
             similarSongs.length > 0 ? (
               <View style={styles.similarSection}>
-                <Text style={styles.similarTitle}>More you might like</Text>
+                <Text style={styles.similarTitle}>{tr("More you might like")}</Text>
                 {similarSongs.map((song) => (
                   <SongCard
                     key={song.id}
@@ -376,11 +379,11 @@ export default function MomentDetailScreen() {
 
       {selectedSongs.length > 0 && (
         <View style={[styles.floatingBar, { bottom: insets.bottom + 16 }]}>
-          <Text style={styles.floatingBarText}>{selectedSongs.length} song{selectedSongs.length > 1 ? "s" : ""} selected</Text>
+          <Text style={styles.floatingBarText}>{selectedSongs.length === 1 ? tr("1 song selected") : tr("{count} songs selected", { count: selectedSongs.length })}</Text>
           <Pressable onPress={handleAddToSet} style={styles.floatingBarBtn}>
             <LinearGradient colors={[theme.accent, theme.deepAccent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.floatingBarBtnGradient}>
               <Feather name="plus-circle" size={18} color="#FFFFFF" />
-              <Text style={styles.floatingBarBtnText}>Add to Set</Text>
+              <Text style={styles.floatingBarBtnText}>{tr("Add to Set")}</Text>
             </LinearGradient>
           </Pressable>
         </View>
@@ -390,22 +393,22 @@ export default function MomentDetailScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContainer, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Add to Set</Text>
-            <Text style={styles.modalSectionLabel}>Create New Set</Text>
-            <TextInput style={styles.modalInput} placeholder="Set name (e.g. Baraat Playlist)" placeholderTextColor={theme.muted} value={newSetName} onChangeText={setNewSetName} autoFocus />
+            <Text style={styles.modalTitle}>{tr("Add to Set")}</Text>
+            <Text style={styles.modalSectionLabel}>{tr("Create New Set")}</Text>
+            <TextInput style={styles.modalInput} placeholder={tr("Set name (e.g. Baraat Playlist)")} placeholderTextColor={theme.muted} value={newSetName} onChangeText={setNewSetName} autoFocus />
             <Pressable onPress={handleCreateNewSet} style={styles.createSetBtn}>
               <LinearGradient colors={[theme.accent, theme.deepAccent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.createSetBtnGradient}>
-                <Text style={styles.createSetBtnText}>Create Set</Text>
+                <Text style={styles.createSetBtnText}>{tr("Create Set")}</Text>
               </LinearGradient>
             </Pressable>
             {momentSets.length > 0 && (
               <>
-                <Text style={styles.modalSectionLabel}>Or Add to Existing</Text>
+                <Text style={styles.modalSectionLabel}>{tr("Or Add to Existing")}</Text>
                 {momentSets.map((s) => (
                   <Pressable key={s.id} onPress={() => handleAddToExistingSet(s.id)} style={styles.existingSetRow}>
                     <View style={styles.existingSetInfo}>
                       <Text style={styles.existingSetName}>{s.name}</Text>
-                      <Text style={styles.existingSetCount}>{s.songs.length} songs</Text>
+                      <Text style={styles.existingSetCount}>{s.songs.length === 1 ? tr("1 song") : tr("{count} songs", { count: s.songs.length })}</Text>
                     </View>
                     <Feather name="plus" size={18} color={theme.accent} />
                   </Pressable>
@@ -413,7 +416,7 @@ export default function MomentDetailScreen() {
               </>
             )}
             <Pressable onPress={() => setShowAddToSet(false)} style={styles.modalCancelBtn}>
-              <Text style={styles.modalCancelText}>Cancel</Text>
+              <Text style={styles.modalCancelText}>{tr("Cancel")}</Text>
             </Pressable>
           </View>
         </View>
@@ -423,11 +426,11 @@ export default function MomentDetailScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContainer, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Moment Notes</Text>
-            <Text style={styles.modalSectionLabel}>{moment.label}</Text>
+            <Text style={styles.modalTitle}>{tr("Moment Notes")}</Text>
+            <Text style={styles.modalSectionLabel}>{tr(moment.label)}</Text>
             <TextInput
               style={[styles.modalInput, { minHeight: 100, textAlignVertical: "top" }]}
-              placeholder="Venue, timing, special requests..."
+              placeholder={tr("Venue, timing, special requests...")}
               placeholderTextColor={theme.muted}
               value={mData.notes}
               onChangeText={(text) => updateMomentData(id!, { notes: text })}
@@ -436,7 +439,7 @@ export default function MomentDetailScreen() {
             />
             <Pressable onPress={() => setShowNotes(false)} style={styles.createSetBtn}>
               <LinearGradient colors={[theme.accent, theme.deepAccent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.createSetBtnGradient}>
-                <Text style={styles.createSetBtnText}>Save Notes</Text>
+                <Text style={styles.createSetBtnText}>{tr("Save Notes")}</Text>
               </LinearGradient>
             </Pressable>
           </View>
@@ -447,10 +450,10 @@ export default function MomentDetailScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContainer, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Moment Duration</Text>
+            <Text style={styles.modalTitle}>{tr("Moment Duration")}</Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="Minutes (e.g. 20)"
+              placeholder={tr("Minutes (e.g. 20)")}
               placeholderTextColor={theme.muted}
               value={durationDraft}
               onChangeText={setDurationDraft}
@@ -464,7 +467,7 @@ export default function MomentDetailScreen() {
               setDurationDraft("");
             }} style={styles.createSetBtn}>
               <LinearGradient colors={[theme.accent, theme.deepAccent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.createSetBtnGradient}>
-                <Text style={styles.createSetBtnText}>Set Duration</Text>
+                <Text style={styles.createSetBtnText}>{tr("Set Duration")}</Text>
               </LinearGradient>
             </Pressable>
           </View>

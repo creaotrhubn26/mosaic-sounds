@@ -22,18 +22,20 @@ import { WEDDING_MOMENTS } from "@/constants/data";
 import { useApp, WeddingSet } from "@/context/AppContext";
 import { FeatureSpotlight } from "@/components/ui/FeatureSpotlight";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import type { Tr } from "@/constants/ui-strings";
+import { useAppLocale, useTr } from "@/hooks/useTr";
 import { useBreakpoints } from "@/lib/layout";
 
 const SET_COLORS = ["#C8102E", "#D4A017", "#4A90D9", "#5CB85C", "#E67E22", "#9B59B6", "#1ABC9C", "#E74C3C"];
 
 const MOMENT_OPTIONS = WEDDING_MOMENTS.map(m => ({ id: m.id, label: m.label }));
 
-function formatDuration(songCount: number): string {
+function formatDuration(songCount: number, tr: Tr): string {
   const totalMin = Math.round(songCount * 3.5);
-  if (totalMin < 60) return `~${totalMin} min`;
+  if (totalMin < 60) return tr("~{count} min", { count: totalMin });
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  return m > 0 ? `~${h}h ${m}m` : `~${h}h`;
+  return m > 0 ? tr("~{hours}h {minutes}m", { hours: h, minutes: m }) : tr("~{hours}h", { hours: h });
 }
 
 function SetCard({
@@ -50,8 +52,10 @@ function SetCard({
   const theme = useTheme();
   const { isLargePhone, hPad } = useBreakpoints();
   const styles = useMemo(() => makeStyles(theme, { isLargePhone, hPad }), [theme, isLargePhone, hPad]);
+  const tr = useTr();
+  const locale = useAppLocale();
   const moment = WEDDING_MOMENTS.find((m) => m.id === set.moment);
-  const dateStr = new Date(set.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const dateStr = new Date(set.updatedAt).toLocaleDateString(locale, { month: "short", day: "numeric" });
   const accentColor = set.color ?? theme.accent;
   const [showColorPicker, setShowColorPicker] = useState(false);
 
@@ -69,10 +73,10 @@ function SetCard({
         onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push({ pathname: "/set/[id]", params: { id: set.id } }); }}
         onLongPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          Alert.alert(set.name, "What would you like to do?", [
-            { text: "Duplicate set", onPress: onDuplicate },
-            { text: "Delete set", style: "destructive", onPress: onDelete },
-            { text: "Cancel", style: "cancel" },
+          Alert.alert(set.name, tr("What would you like to do?"), [
+            { text: tr("Duplicate set"), onPress: onDuplicate },
+            { text: tr("Delete set"), style: "destructive", onPress: onDelete },
+            { text: tr("Cancel"), style: "cancel" },
           ]);
         }}
         delayLongPress={450}
@@ -85,24 +89,28 @@ function SetCard({
               onPress={() => setShowColorPicker(v => !v)}
               style={[styles.colorDot, { backgroundColor: accentColor }]}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={tr("Change set colour")}
             />
             <View>
               <Text style={styles.cardTitle} numberOfLines={1}>{set.name}</Text>
-              <Text style={styles.cardMoment}>{moment?.label ?? set.moment}</Text>
+              <Text style={styles.cardMoment}>{moment ? tr(moment.label) : set.moment}</Text>
             </View>
           </View>
           <View style={styles.cardActions}>
             <Text style={styles.cardDate}>{dateStr}</Text>
-            <TouchableOpacity onPress={onDuplicate} hitSlop={12} activeOpacity={0.7}>
+            <TouchableOpacity onPress={onDuplicate} hitSlop={12} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={tr("Duplicate set")}>
               <Feather name="copy" size={14} color={theme.muted} />
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => Alert.alert("Delete Set", `Delete "${set.name}"?`, [
-                { text: "Cancel", style: "cancel" },
-                { text: "Delete", style: "destructive", onPress: onDelete },
+              onPress={() => Alert.alert(tr("Delete Set"), tr("Delete \"{name}\"?", { name: set.name }), [
+                { text: tr("Cancel"), style: "cancel" },
+                { text: tr("Delete"), style: "destructive", onPress: onDelete },
               ])}
               hitSlop={12}
               activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={tr("Delete set")}
             >
               <Feather name="trash-2" size={14} color={theme.muted} />
             </TouchableOpacity>
@@ -125,18 +133,18 @@ function SetCard({
         <View style={styles.cardFooter}>
           <View style={styles.footerPill}>
             <Feather name="music" size={12} color={theme.textSecondary} />
-            <Text style={styles.footerPillText}>{set.songs.length} songs</Text>
+            <Text style={styles.footerPillText}>{set.songs.length === 1 ? tr("1 song") : tr("{count} songs", { count: set.songs.length })}</Text>
           </View>
           {set.songs.length > 0 && (
             <View style={styles.footerPill}>
               <Feather name="clock" size={12} color={theme.textSecondary} />
-              <Text style={styles.footerPillText}>{formatDuration(set.songs.length)}</Text>
+              <Text style={styles.footerPillText}>{formatDuration(set.songs.length, tr)}</Text>
             </View>
           )}
           {avgEnergy > 0 && (
             <View style={styles.footerPill}>
               <Feather name="zap" size={12} color={theme.textSecondary} />
-              <Text style={styles.footerPillText}>Avg {avgEnergy}</Text>
+              <Text style={styles.footerPillText}>{tr("Avg {energy}", { energy: avgEnergy })}</Text>
             </View>
           )}
           <Feather name="chevron-right" size={16} color={theme.muted} />
@@ -151,6 +159,7 @@ export default function MySetsScreen() {
   const { isLargePhone, hPad } = useBreakpoints();
   const styles = useMemo(() => makeStyles(theme, { isLargePhone, hPad }), [theme, isLargePhone, hPad]);
   const insets = useSafeAreaInsets();
+  const tr = useTr();
   const { sets, deleteSet, duplicateSet, autoGenerateSet, mergeSets, updateSetColor } = useApp();
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
@@ -166,11 +175,11 @@ export default function MySetsScreen() {
   const handleDuplicate = (id: string, name: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     duplicateSet(id);
-    Alert.alert("Duplicated", `"${name} (Copy)" created`);
+    Alert.alert(tr("Duplicated"), tr("\"{name} (Copy)\" created", { name }));
   };
 
   const handleAutoGenerate = () => {
-    if (!autoSetName.trim()) { Alert.alert("Name required"); return; }
+    if (!autoSetName.trim()) { Alert.alert(tr("Name required")); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const newSet = autoGenerateSet(autoMomentId, autoSetName.trim());
     setShowAutoGenerate(false);
@@ -179,9 +188,9 @@ export default function MySetsScreen() {
   };
 
   const handleMerge = () => {
-    if (!mergeSet1 || !mergeSet2) { Alert.alert("Select two sets to merge"); return; }
-    if (mergeSet1 === mergeSet2) { Alert.alert("Pick two different sets"); return; }
-    if (!mergeName.trim()) { Alert.alert("Name required"); return; }
+    if (!mergeSet1 || !mergeSet2) { Alert.alert(tr("Select two sets to merge")); return; }
+    if (mergeSet1 === mergeSet2) { Alert.alert(tr("Pick two different sets")); return; }
+    if (!mergeName.trim()) { Alert.alert(tr("Name required")); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const newSet = mergeSets(mergeSet1, mergeSet2, mergeName.trim());
     setShowMerge(false);
@@ -196,8 +205,8 @@ export default function MySetsScreen() {
       <FeatureSpotlight
         featureKey="my-sets-intro"
         icon="layers"
-        title="Your sets live here"
-        body="Each set is a moment in your event — first dance, baraat, cocktail hour. Long-press a set to duplicate or delete; swipe songs to remove. Tap Share on any set to send it to your DJ."
+        title={tr("Your sets live here")}
+        body={tr("Each set is a moment in your event — first dance, baraat, cocktail hour. Long-press a set to duplicate or delete; swipe songs to remove. Tap Share on any set to send it to your DJ.")}
       />
       <LinearGradient colors={[`${theme.gold}12`, "transparent"]} style={styles.headerGlow} />
 
@@ -221,18 +230,18 @@ export default function MySetsScreen() {
           <>
             <View style={styles.titleRow}>
               <View>
-                <Text style={styles.title}>My Sets</Text>
-                <Text style={styles.subtitle}>{sets.length > 0 ? `${sets.length} playlist${sets.length !== 1 ? "s" : ""}` : "Your saved wedding playlists"}</Text>
+                <Text style={styles.title}>{tr("My Sets")}</Text>
+                <Text style={styles.subtitle}>{sets.length > 0 ? (sets.length === 1 ? tr("1 playlist") : tr("{count} playlists", { count: sets.length })) : tr("Your saved wedding playlists")}</Text>
               </View>
               <View style={styles.titleActions}>
                 {sets.length >= 2 && (
-                  <TouchableOpacity onPress={() => setShowMerge(true)} style={styles.iconBtn} activeOpacity={0.8}>
+                  <TouchableOpacity onPress={() => setShowMerge(true)} style={styles.iconBtn} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={tr("Merge Two Sets")}>
                     <Feather name="git-merge" size={18} color={theme.textSecondary} />
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity onPress={() => setShowAutoGenerate(true)} style={styles.autoGenBtn} activeOpacity={0.8}>
                   <Feather name="zap" size={16} color={theme.bg} />
-                  <Text style={styles.autoGenText}>Auto-Build</Text>
+                  <Text style={styles.autoGenText}>{tr("Auto-Build")}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -243,12 +252,12 @@ export default function MySetsScreen() {
             <View style={styles.emptyIcon}>
               <Feather name="music" size={40} color={theme.muted} />
             </View>
-            <Text style={styles.emptyTitle}>No sets yet</Text>
-            <Text style={styles.emptyText}>Browse Wedding Moments and add songs, or use Auto-Build to generate a set instantly</Text>
+            <Text style={styles.emptyTitle}>{tr("No sets yet")}</Text>
+            <Text style={styles.emptyText}>{tr("Browse Wedding Moments and add songs, or use Auto-Build to generate a set instantly")}</Text>
             <Pressable onPress={() => setShowAutoGenerate(true)} style={styles.emptyBtn}>
               <LinearGradient colors={[theme.gold, "#B8860B"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.emptyBtnGradient}>
                 <Feather name="zap" size={16} color={theme.bg} />
-                <Text style={[styles.emptyBtnText, { color: theme.bg }]}>Auto-Build a Set</Text>
+                <Text style={[styles.emptyBtnText, { color: theme.bg }]}>{tr("Auto-Build a Set")}</Text>
               </LinearGradient>
             </Pressable>
           </View>
@@ -261,9 +270,9 @@ export default function MySetsScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Auto-Build Set</Text>
-            <Text style={styles.modalHint}>Instantly generate a top-10 playlist for any moment based on your preferences</Text>
-            <Text style={styles.modalLabel}>Choose Moment</Text>
+            <Text style={styles.modalTitle}>{tr("Auto-Build Set")}</Text>
+            <Text style={styles.modalHint}>{tr("Instantly generate a top-10 playlist for any moment based on your preferences")}</Text>
+            <Text style={styles.modalLabel}>{tr("Choose Moment")}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.momentScroll}>
               {MOMENT_OPTIONS.map(m => (
                 <Pressable
@@ -271,14 +280,14 @@ export default function MySetsScreen() {
                   onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setAutoMomentId(m.id); }}
                   style={[styles.momentChip, autoMomentId === m.id && styles.momentChipActive]}
                 >
-                  <Text style={[styles.momentChipText, autoMomentId === m.id && styles.momentChipTextActive]} numberOfLines={1}>{m.label}</Text>
+                  <Text style={[styles.momentChipText, autoMomentId === m.id && styles.momentChipTextActive]} numberOfLines={1}>{tr(m.label)}</Text>
                 </Pressable>
               ))}
             </ScrollView>
-            <Text style={styles.modalLabel}>Set Name</Text>
+            <Text style={styles.modalLabel}>{tr("Set Name")}</Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. Baraat Bangers"
+              placeholder={tr("e.g. Baraat Bangers")}
               placeholderTextColor={theme.muted}
               value={autoSetName}
               onChangeText={setAutoSetName}
@@ -287,11 +296,11 @@ export default function MySetsScreen() {
             <Pressable onPress={handleAutoGenerate} style={styles.createBtn}>
               <LinearGradient colors={[theme.gold, "#B8860B"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.createBtnGrad}>
                 <Feather name="zap" size={18} color={theme.bg} />
-                <Text style={[styles.createBtnText, { color: theme.bg }]}>Generate Set</Text>
+                <Text style={[styles.createBtnText, { color: theme.bg }]}>{tr("Generate Set")}</Text>
               </LinearGradient>
             </Pressable>
             <Pressable onPress={() => setShowAutoGenerate(false)} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{tr("Cancel")}</Text>
             </Pressable>
           </View>
         </View>
@@ -301,9 +310,9 @@ export default function MySetsScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Merge Two Sets</Text>
-            <Text style={styles.modalHint}>Combine songs from two sets into one (duplicates removed)</Text>
-            <Text style={styles.modalLabel}>First Set</Text>
+            <Text style={styles.modalTitle}>{tr("Merge Two Sets")}</Text>
+            <Text style={styles.modalHint}>{tr("Combine songs from two sets into one (duplicates removed)")}</Text>
+            <Text style={styles.modalLabel}>{tr("First Set")}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.momentScroll}>
               {sets.map(s => (
                 <Pressable key={s.id} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setMergeSet1(s.id); }} style={[styles.momentChip, mergeSet1 === s.id && styles.momentChipActive]}>
@@ -311,7 +320,7 @@ export default function MySetsScreen() {
                 </Pressable>
               ))}
             </ScrollView>
-            <Text style={styles.modalLabel}>Second Set</Text>
+            <Text style={styles.modalLabel}>{tr("Second Set")}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.momentScroll}>
               {sets.map(s => (
                 <Pressable key={s.id} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setMergeSet2(s.id); }} style={[styles.momentChip, mergeSet2 === s.id && styles.momentChipActive]}>
@@ -319,10 +328,10 @@ export default function MySetsScreen() {
                 </Pressable>
               ))}
             </ScrollView>
-            <Text style={styles.modalLabel}>New Set Name</Text>
+            <Text style={styles.modalLabel}>{tr("New Set Name")}</Text>
             <TextInput
               style={styles.modalInput}
-              placeholder="e.g. Combined Wedding Mix"
+              placeholder={tr("e.g. Combined Wedding Mix")}
               placeholderTextColor={theme.muted}
               value={mergeName}
               onChangeText={setMergeName}
@@ -330,11 +339,11 @@ export default function MySetsScreen() {
             <Pressable onPress={handleMerge} style={styles.createBtn}>
               <LinearGradient colors={[theme.accent, theme.deepAccent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.createBtnGrad}>
                 <Feather name="git-merge" size={18} color="#FFFFFF" />
-                <Text style={styles.createBtnText}>Merge Sets</Text>
+                <Text style={styles.createBtnText}>{tr("Merge Sets")}</Text>
               </LinearGradient>
             </Pressable>
             <Pressable onPress={() => setShowMerge(false)} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{tr("Cancel")}</Text>
             </Pressable>
           </View>
         </View>

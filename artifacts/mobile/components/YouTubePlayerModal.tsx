@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 let WebView: any = null;
 try {
@@ -25,6 +26,7 @@ type Props = {
 
 export default function YouTubePlayerModal({ visible, videoId, title, onClose }: Props) {
   const theme = useTheme();
+  const tr = useTr();
   const insets = useSafeAreaInsets();
 
   const embedUrl = videoId
@@ -66,7 +68,7 @@ export default function YouTubePlayerModal({ visible, videoId, title, onClose }:
             renderLoading={() => (
               <View style={styles.loadingOverlay}>
                 <Feather name="youtube" size={48} color="#C8102E" />
-                <Text style={styles.loadingText}>Loading…</Text>
+                <Text style={styles.loadingText}>{tr("Loading…")}</Text>
               </View>
             )}
           />
@@ -84,7 +86,7 @@ export default function YouTubePlayerModal({ visible, videoId, title, onClose }:
         ) : (
           <View style={styles.loadingOverlay}>
             <Feather name="youtube" size={48} color="#C8102E" />
-            <Text style={styles.loadingText}>No video available</Text>
+            <Text style={styles.loadingText}>{tr("No video available")}</Text>
           </View>
         )}
       </View>

@@ -17,6 +17,7 @@ import { useApp } from "@/context/AppContext";
 import { useTheme } from "@/context/ThemeContext";
 import { findAlternatives, type AlternativeResult } from "@/lib/find-alternatives";
 import { TagChip } from "@/components/ui/TagChip";
+import { useTr } from "@/hooks/useTr";
 
 type Props = {
   visible: boolean;
@@ -36,6 +37,7 @@ export default function AlternativesModal({
   onClose,
 }: Props) {
   const theme = useTheme();
+  const tr = useTr();
   const insets = useSafeAreaInsets();
   const { addSongToSet, removeSongFromSet } = useApp();
 
@@ -86,7 +88,7 @@ export default function AlternativesModal({
             <Feather name="alert-circle" size={18} color="#FF6B6B" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Lenke virker ikke?</Text>
+            <Text style={styles.title}>{tr("Link not working?")}</Text>
             {brokenSong && (
               <Text style={styles.brokenLabel} numberOfLines={1}>
                 {brokenSong.title} — {brokenSong.artist}
@@ -99,18 +101,18 @@ export default function AlternativesModal({
         </View>
 
         <Text style={styles.subtitle}>
-          Velg en alternativ sang med lignende energi og kulturmatch
+          {tr("Pick an alternative song with similar energy and cultural match")}
         </Text>
 
         {loading ? (
           <View style={styles.loader}>
             <ActivityIndicator color={theme.gold} />
-            <Text style={styles.loadingText}>Søker etter alternativer…</Text>
+            <Text style={styles.loadingText}>{tr("Searching for alternatives…")}</Text>
           </View>
         ) : results.length === 0 ? (
           <View style={styles.empty}>
             <Feather name="music" size={32} color={theme.muted} />
-            <Text style={styles.emptyText}>Ingen alternativer funnet</Text>
+            <Text style={styles.emptyText}>{tr("No alternatives found")}</Text>
           </View>
         ) : (
           <ScrollView
@@ -133,16 +135,16 @@ export default function AlternativesModal({
                       <TagChip
                         label={
                           r.song.energyScore >= 75
-                            ? "High Energy"
+                            ? tr("High Energy")
                             : r.song.energyScore >= 45
-                            ? "Mid Energy"
-                            : "Chill"
+                            ? tr("Mid Energy")
+                            : tr("Chill")
                         }
                         variant="energy"
                       />
                       {r.matchReasons.slice(0, 2).map((reason) => (
                         <View key={reason} style={styles.reasonChip}>
-                          <Text style={styles.reasonText}>{reason}</Text>
+                          <Text style={styles.reasonText}>{tr(reason)}</Text>
                         </View>
                       ))}
                     </View>
@@ -152,7 +154,7 @@ export default function AlternativesModal({
                       <Text style={styles.scoreNum}>
                         {Math.min(99, Math.round((r.score / 120) * 99))}
                       </Text>
-                      <Text style={styles.scoreLabel}>match</Text>
+                      <Text style={styles.scoreLabel}>{tr("match")}</Text>
                     </View>
                     {isSwapped ? (
                       <View style={[styles.swapBtn, styles.swapBtnDone]}>
@@ -165,7 +167,7 @@ export default function AlternativesModal({
                         activeOpacity={0.85}
                       >
                         <Feather name="refresh-cw" size={13} color="#FFFFFF" />
-                        <Text style={styles.swapText}>Bytt</Text>
+                        <Text style={styles.swapText}>{tr("Swap")}</Text>
                       </TouchableOpacity>
                     )}
                   </View>

@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { searchMusicCatalog, type MusicProvider, type MusicTrack } from "@/lib/music-search";
-import { makeTr } from "@/constants/ui-strings";
+import { makeTr, msg } from "@/constants/ui-strings";
 import { useApp } from "@/context/AppContext";
 
 const PROVIDER_LABEL: Record<MusicProvider, string> = { spotify: "Spotify", apple_music: "Apple Music" };
@@ -67,7 +67,7 @@ export function MusicImportSheet({ provider, initialQuery = "", onPick, onClose 
         setStatus("done");
       } catch (e) {
         if (id !== requestId.current) return;
-        setError(e instanceof Error ? e.message : "Search failed");
+        setError(e instanceof Error ? e.message : msg("Search failed"));
         setStatus("error");
       }
     }, 350);
@@ -82,7 +82,7 @@ export function MusicImportSheet({ provider, initialQuery = "", onPick, onClose 
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.header}>
             <Text style={styles.title}>{tr("Import from {service}", { service: label })}</Text>
-            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
+            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr("Close")}>
               <Feather name="x" size={20} color={theme.textSecondary} />
             </Pressable>
           </View>
@@ -119,7 +119,7 @@ export function MusicImportSheet({ provider, initialQuery = "", onPick, onClose 
                 onPress={() => onPick(item)}
                 style={({ pressed }) => [styles.row, pressed && { opacity: 0.8 }]}
                 accessibilityRole="button"
-                accessibilityLabel={`Import ${item.title} by ${item.artist}`}
+                accessibilityLabel={tr("Import {title} by {artist}", { title: item.title, artist: item.artist })}
               >
                 {item.artworkUrl ? (
                   <Image source={{ uri: item.artworkUrl }} style={styles.artwork} contentFit="cover" />

@@ -20,11 +20,13 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WEDDING_MOMENTS } from "@/constants/data";
+import { msg } from "@/constants/ui-strings";
 import { useApp } from "@/context/AppContext";
 import { usePlayback } from "@/context/PlaybackContext";
 import { youTubeUrlForSong } from "@/lib/song-overrides";
 import { FeatureSpotlight } from "@/components/ui/FeatureSpotlight";
 import { EnergyBar } from "@/components/ui/EnergyBar";
+import { useTr } from "@/hooks/useTr";
 
 const BG = "#080304";
 const ACCENT = "#C8102E";
@@ -33,10 +35,10 @@ const TEXT = "#FAF0E6";
 const MUTED = "#7A6055";
 
 const PHASES = [
-  { ids: ["mehendi", "sangeet", "pre-ceremony", "morning", "getting-ready"], label: "Pre-Ceremony" },
-  { ids: ["baraat", "ceremony", "nikah", "pheras", "welcome"], label: "Ceremony" },
-  { ids: ["cocktail", "first-dance", "dinner", "reception", "speeches"], label: "Reception" },
-  { ids: ["after-party", "farewell", "late-night"], label: "After Party" },
+  { ids: ["mehendi", "sangeet", "pre-ceremony", "morning", "getting-ready"], label: msg("Pre-Ceremony") },
+  { ids: ["baraat", "ceremony", "nikah", "pheras", "welcome"], label: msg("Ceremony") },
+  { ids: ["cocktail", "first-dance", "dinner", "reception", "speeches"], label: msg("Reception") },
+  { ids: ["after-party", "farewell", "late-night"], label: msg("After Party") },
 ];
 
 function getPhaseLabel(momentId: string): string | null {
@@ -49,6 +51,7 @@ function getPhaseLabel(momentId: string): string | null {
 export default function DJModeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const tr = useTr();
   const { sets, preferences } = useApp();
   const {
     currentSong,
@@ -70,7 +73,7 @@ export default function DJModeScreen() {
         <Pressable onPress={() => router.back()} style={styles.exitBtn}>
           <Feather name="x" size={22} color={TEXT} />
         </Pressable>
-        <Text style={styles.emptyText}>No songs in set</Text>
+        <Text style={styles.emptyText}>{tr("No songs in set")}</Text>
       </View>
     );
   }
@@ -108,9 +111,9 @@ export default function DJModeScreen() {
 
     const result = await toggleSongPlayback(song);
     if (!result.ok) {
-      Alert.alert("Preview unavailable", result.reason, [
-        { text: "Not now", style: "cancel" },
-        { text: "Open YouTube", onPress: openYouTube },
+      Alert.alert(tr("Preview unavailable"), tr(result.reason), [
+        { text: tr("Not now"), style: "cancel" },
+        { text: tr("Open YouTube"), onPress: openYouTube },
       ]);
     }
   };
@@ -137,8 +140,8 @@ export default function DJModeScreen() {
       <FeatureSpotlight
         featureKey="dj-mode-intro"
         icon="headphones"
-        title="DJ mode"
-        body="Full-screen view for live performance. Swipe left or right to navigate tracks, see BPM and energy at a glance, and tap a song's YouTube link when you're ready. Tap anywhere on the timer to start it."
+        title={tr("DJ mode")}
+        body={tr("Full-screen view for live performance. Swipe left or right to navigate tracks, see BPM and energy at a glance, and tap a song's YouTube link when you're ready. Tap anywhere on the timer to start it.")}
       />
 
       <View style={styles.topBar}>
@@ -152,13 +155,13 @@ export default function DJModeScreen() {
             </Text>
             {phaseLabel && (
               <View style={styles.phaseBadge}>
-                <Text style={styles.phaseText}>{phaseLabel}</Text>
+                <Text style={styles.phaseText}>{tr(phaseLabel)}</Text>
               </View>
             )}
           </View>
           {moment && (
             <Text style={styles.momentLabel}>
-              <Feather name="music" size={10} color={GOLD} /> {moment.label}
+              <Feather name="music" size={10} color={GOLD} /> {tr(moment.label)}
             </Text>
           )}
           <Text style={styles.setProgress}>
@@ -191,7 +194,7 @@ export default function DJModeScreen() {
         style={[styles.songArea, songAreaStyle]}
         {...panResponder.panHandlers}
       >
-        <Text style={styles.trackNum}>TRACK {current + 1}</Text>
+        <Text style={styles.trackNum}>{tr("TRACK {number}", { number: current + 1 })}</Text>
 
         <TouchableOpacity onPress={openYouTube} activeOpacity={0.7}>
           <Text style={styles.songTitle} adjustsFontSizeToFit numberOfLines={3}>
@@ -199,7 +202,7 @@ export default function DJModeScreen() {
           </Text>
           <View style={styles.titleYtHint}>
             <Feather name="youtube" size={12} color={`${MUTED}80`} />
-            <Text style={styles.titleYtHintText}>Tap title for YouTube</Text>
+            <Text style={styles.titleYtHintText}>{tr("Tap title for YouTube")}</Text>
           </View>
         </TouchableOpacity>
 
@@ -207,12 +210,12 @@ export default function DJModeScreen() {
 
         {song.bpmRange && (
           <View style={styles.bpmBadge}>
-            <Text style={styles.bpmText}>{song.bpmRange.split("-")[0]} BPM</Text>
+            <Text style={styles.bpmText}>{tr("{bpm} BPM", { bpm: song.bpmRange.split("-")[0] })}</Text>
           </View>
         )}
 
         <View style={styles.energyRow}>
-          <Text style={styles.energyLabel}>ENERGY</Text>
+          <Text style={styles.energyLabel}>{tr("ENERGY")}</Text>
           <EnergyBar score={song.energyScore} size="md" />
           <Text style={styles.energyNum}>{song.energyScore}</Text>
         </View>
@@ -225,13 +228,13 @@ export default function DJModeScreen() {
         >
           <Feather name="file-text" size={14} color={note ? GOLD : `${MUTED}50`} />
           <Text style={[styles.noteText, !note && styles.noteTextEmpty]}>
-            {note ?? "No DJ notes for this track"}
+            {note ?? tr("No DJ notes for this track")}
           </Text>
         </View>
 
         <View style={styles.swipeHint}>
           <Feather name="chevron-left" size={14} color={`${MUTED}60`} />
-          <Text style={styles.swipeHintText}>Swipe to navigate</Text>
+          <Text style={styles.swipeHintText}>{tr("Swipe to navigate")}</Text>
           <Feather name="chevron-right" size={14} color={`${MUTED}60`} />
         </View>
       </Animated.View>
@@ -283,7 +286,7 @@ export default function DJModeScreen() {
           onPress={() => { void Linking.openURL(currentStoreUrl); }}
           style={[styles.previewAttribution, { paddingBottom: insets.bottom + 8 }]}
         >
-          Preview courtesy of Apple Music · Listen on Apple Music ↗
+          {tr("Preview courtesy of Apple Music · Listen on Apple Music ↗")}
         </Text>
       ) : null}
     </View>

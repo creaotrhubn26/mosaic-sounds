@@ -15,8 +15,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { msg } from "@/constants/ui-strings";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 
 const ICONS = [
   "music-note", "queue-music", "headset", "favorite",
@@ -30,6 +32,7 @@ export default function CreateMomentScreen() {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
+  const tr = useTr();
   const { createCustomMoment } = useApp();
   const topPad = Platform.OS === "web" ? 67 : insets.top;
 
@@ -39,9 +42,9 @@ export default function CreateMomentScreen() {
   const [iconName, setIconName] = useState<IconName>("music-note");
 
   const handleCreate = () => {
-    if (!label.trim()) { Alert.alert("Name required", "Give your moment a name."); return; }
+    if (!label.trim()) { Alert.alert(tr("Name required"), tr("Give your moment a name.")); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    createCustomMoment({ label: label.trim(), subtitle: subtitle.trim() || "Custom Moment", description: description.trim() || label.trim(), emoji: iconName });
+    createCustomMoment({ label: label.trim(), subtitle: subtitle.trim() || msg("Custom Moment"), description: description.trim() || label.trim(), emoji: iconName });
     router.back();
   };
 
@@ -50,14 +53,14 @@ export default function CreateMomentScreen() {
       <LinearGradient colors={[`${theme.gold}12`, "transparent"]} style={styles.glow} />
 
       <View style={[styles.header, { paddingTop: topPad + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={tr("Back")}>
           <Feather name="arrow-left" size={22} color={theme.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Create Moment</Text>
+        <Text style={styles.headerTitle}>{tr("Create Moment")}</Text>
       </View>
 
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 100 }]} showsVerticalScrollIndicator={false}>
-        <Text style={styles.sectionLabel}>Choose an icon</Text>
+        <Text style={styles.sectionLabel}>{tr("Choose an icon")}</Text>
         <View style={styles.emojiGrid}>
           {ICONS.map(ic => (
             <TouchableOpacity key={ic} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setIconName(ic); }} style={[styles.emojiBtn, iconName === ic && styles.emojiBtnSelected]} activeOpacity={0.75}>
@@ -70,30 +73,30 @@ export default function CreateMomentScreen() {
           <MaterialIcons name={iconName as any} size={36} color={theme.gold} />
         </View>
 
-        <Text style={styles.sectionLabel}>Moment name *</Text>
+        <Text style={styles.sectionLabel}>{tr("Moment name *")}</Text>
         <TextInput
           style={styles.input}
-          placeholder="e.g. Ring Ceremony, Pre-Wedding Shoot..."
+          placeholder={tr("e.g. Ring Ceremony, Pre-Wedding Shoot...")}
           placeholderTextColor={theme.muted}
           value={label}
           onChangeText={setLabel}
           maxLength={40}
         />
 
-        <Text style={styles.sectionLabel}>Subtitle</Text>
+        <Text style={styles.sectionLabel}>{tr("Subtitle")}</Text>
         <TextInput
           style={styles.input}
-          placeholder="e.g. Engagement, Outdoor, Reception..."
+          placeholder={tr("e.g. Engagement, Outdoor, Reception...")}
           placeholderTextColor={theme.muted}
           value={subtitle}
           onChangeText={setSubtitle}
           maxLength={40}
         />
 
-        <Text style={styles.sectionLabel}>Description (optional)</Text>
+        <Text style={styles.sectionLabel}>{tr("Description (optional)")}</Text>
         <TextInput
           style={[styles.input, styles.inputMulti]}
-          placeholder="Describe this wedding moment..."
+          placeholder={tr("Describe this wedding moment...")}
           placeholderTextColor={theme.muted}
           value={description}
           onChangeText={setDescription}
@@ -104,7 +107,7 @@ export default function CreateMomentScreen() {
 
         <Pressable onPress={handleCreate} style={styles.createBtn}>
           <LinearGradient colors={[theme.gold, "#B8860B"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.createBtnGradient}>
-            <Text style={styles.createBtnText}>Create Moment</Text>
+            <Text style={styles.createBtnText}>{tr("Create Moment")}</Text>
             <Feather name="check" size={20} color={theme.bg} />
           </LinearGradient>
         </Pressable>

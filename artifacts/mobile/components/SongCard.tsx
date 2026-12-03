@@ -18,7 +18,7 @@ import Animated2, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { Song, getSongMeta, formatDuration } from "@/constants/data";
+import { LANGUAGES, Song, getSongMeta, formatDuration } from "@/constants/data";
 import { useAlbumArt } from "@/lib/album-art";
 import { songThumbnailUri, youTubeUrlForSong } from "@/lib/song-overrides";
 import { useApp } from "@/context/AppContext";
@@ -26,6 +26,7 @@ import { usePlayback } from "@/context/PlaybackContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
 import { EnergyBar } from "@/components/ui/EnergyBar";
 import { TagChip } from "@/components/ui/TagChip";
+import { useTr } from "@/hooks/useTr";
 
 function SongWaveform({ energyScore, songId }: { energyScore: number; songId: string }) {
   const theme = useTheme();
@@ -114,6 +115,7 @@ export function SongCard({
   loadThumbnail = true,
 }: Props) {
   const theme = useTheme();
+  const tr = useTr();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const {
     isAvoided,
@@ -141,11 +143,11 @@ export function SongCard({
       removeFromAvoidList(song.id);
     } else {
       Alert.alert(
-        "Add to Avoid List?",
-        `"${song.title}" will be flagged and hidden from suggestions.`,
+        tr("Add to Avoid List?"),
+        tr("\"{title}\" will be flagged and hidden from suggestions.", { title: song.title }),
         [
-          { text: "Cancel", style: "cancel" },
-          { text: "Avoid", style: "destructive", onPress: () => addToAvoidList(song.id) },
+          { text: tr("Cancel"), style: "cancel" },
+          { text: tr("Avoid"), style: "destructive", onPress: () => addToAvoidList(song.id) },
         ]
       );
     }
@@ -193,9 +195,9 @@ export function SongCard({
     }
     const result = await toggleSongPlayback(song);
     if (!result.ok) {
-      Alert.alert("Preview unavailable", result.reason, [
-        { text: "Not now", style: "cancel" },
-        { text: "Open YouTube", onPress: openYouTube },
+      Alert.alert(tr("Preview unavailable"), tr(result.reason), [
+        { text: tr("Not now"), style: "cancel" },
+        { text: tr("Open YouTube"), onPress: openYouTube },
       ]);
     }
   };
@@ -215,10 +217,10 @@ export function SongCard({
   };
 
   const getEnergyLabel = (score: number) => {
-    if (score >= 85) return "High Energy";
-    if (score >= 65) return "Mid Energy";
-    if (score >= 40) return "Low Energy";
-    return "Ambient";
+    if (score >= 85) return tr("High Energy");
+    if (score >= 65) return tr("Mid Energy");
+    if (score >= 40) return tr("Low Energy");
+    return tr("Ambient");
   };
 
   const [thumbError, setThumbError] = useState(false);
@@ -234,7 +236,7 @@ export function SongCard({
     song.energyScore >= 72 ? "#3D0A12" :
     song.energyScore >= 48 ? "#2E1A00" :
     "#0A1A2E";
-  const bpmDisplay = song.bpmRange ? `${song.bpmRange.split("-")[0]} BPM` : null;
+  const bpmDisplay = song.bpmRange ? tr("{bpm} BPM", { bpm: song.bpmRange.split("-")[0] }) : null;
 
   return (
     <Animated.View style={[{ transform: [{ scale }] }, isPlayed && styles.cardPlayed]}>
@@ -333,12 +335,12 @@ export function SongCard({
 
             <View style={styles.tags}>
               <TagChip label={getEnergyLabel(song.energyScore)} variant="energy" />
-              {song.dholScore > 70 && <TagChip label="Dhol" variant="culture" />}
+              {song.dholScore > 70 && <TagChip label={tr("Dhol")} variant="culture" />}
               {song.tags.slice(0, 1).map((tag) => (
                 <TagChip key={tag} label={tag.replace(/-/g, " ")} />
               ))}
-              {avoided && <TagChip label="Avoid" variant="energy" />}
-              {requested && <TagChip label="Requested" variant="culture" />}
+              {avoided && <TagChip label={tr("Avoid")} variant="energy" />}
+              {requested && <TagChip label={tr("Requested")} variant="culture" />}
             </View>
           </View>
 
@@ -348,7 +350,7 @@ export function SongCard({
               style={styles.iconBtn}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel="Flip card to see details"
+              accessibilityLabel={tr("Flip card to see details")}
             >
               <Feather name="rotate-cw" size={14} color={theme.muted} />
             </TouchableOpacity>
@@ -358,7 +360,7 @@ export function SongCard({
                 style={styles.iconBtn}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={isPlayed ? "Mark as unplayed" : "Mark as played"}
+                accessibilityLabel={isPlayed ? tr("Mark as unplayed") : tr("Mark as played")}
                 accessibilityState={{ selected: isPlayed }}
               >
                 <Feather name="check-circle" size={16} color={isPlayed ? theme.gold : theme.muted} />
@@ -370,7 +372,7 @@ export function SongCard({
                 style={styles.iconBtn}
                 activeOpacity={0.8}
                 accessibilityRole="button"
-                accessibilityLabel={isLiked ? "Remove from likes" : "Add to likes"}
+                accessibilityLabel={isLiked ? tr("Remove from likes") : tr("Add to likes")}
                 accessibilityState={{ selected: isLiked }}
               >
                 <Feather name="heart" size={16} color={isLiked ? theme.accent : theme.muted} />
@@ -381,7 +383,7 @@ export function SongCard({
               style={styles.iconBtn}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={avoided ? "Remove from avoid list" : "Add to avoid list"}
+              accessibilityLabel={avoided ? tr("Remove from avoid list") : tr("Add to avoid list")}
               accessibilityState={{ selected: avoided }}
             >
               <Feather name="slash" size={14} color={avoided ? theme.accent : theme.muted} />
@@ -391,7 +393,7 @@ export function SongCard({
               style={styles.iconBtn}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={requested ? "Unmark request" : "Mark as guest request"}
+              accessibilityLabel={requested ? tr("Unmark request") : tr("Mark as guest request")}
               accessibilityState={{ selected: requested }}
             >
               <Feather name="star" size={14} color={requested ? theme.gold : theme.muted} />
@@ -401,7 +403,7 @@ export function SongCard({
               style={styles.iconBtn}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={`Open ${song.title} on YouTube`}
+              accessibilityLabel={tr("Open {title} on YouTube", { title: song.title })}
             >
               <Feather name="youtube" size={16} color={theme.accent} />
             </TouchableOpacity>
@@ -429,17 +431,17 @@ export function SongCard({
 
             <View style={styles.backRow}>
               <Feather name="user" size={12} color={theme.muted} />
-              <Text style={styles.backLabel}>Artist</Text>
+              <Text style={styles.backLabel}>{tr("Artist")}</Text>
               <Text style={styles.backValue}>{song.artist}</Text>
             </View>
             <View style={styles.backRow}>
               <Feather name="clock" size={12} color={theme.muted} />
-              <Text style={styles.backLabel}>Duration</Text>
+              <Text style={styles.backLabel}>{tr("Duration")}</Text>
               <Text style={styles.backValue}>{formatDuration(meta.durationSec)}</Text>
             </View>
             <View style={styles.backRow}>
               <Feather name="calendar" size={12} color={theme.muted} />
-              <Text style={styles.backLabel}>Year</Text>
+              <Text style={styles.backLabel}>{tr("Year")}</Text>
               <Text style={styles.backValue}>{meta.year}</Text>
             </View>
             {song.bpmRange && (
@@ -451,20 +453,20 @@ export function SongCard({
             )}
             <View style={styles.backRow}>
               <Feather name="zap" size={12} color={theme.muted} />
-              <Text style={styles.backLabel}>Energy</Text>
+              <Text style={styles.backLabel}>{tr("Energy")}</Text>
               <Text style={styles.backValue}>{song.energyScore} / 100</Text>
             </View>
             {song.languageTags && song.languageTags.length > 0 && (
               <View style={styles.backRow}>
                 <Feather name="globe" size={12} color={theme.muted} />
-                <Text style={styles.backLabel}>Language</Text>
-                <Text style={styles.backValue}>{song.languageTags.join(", ")}</Text>
+                <Text style={styles.backLabel}>{tr("Language")}</Text>
+                <Text style={styles.backValue}>{song.languageTags.map((tag) => { const lang = LANGUAGES.find((l) => l.id === tag); return lang ? tr(lang.label) : tag; }).join(", ")}</Text>
               </View>
             )}
             {song.dholScore > 0 && (
               <View style={styles.backRow}>
                 <Feather name="music" size={12} color={theme.muted} />
-                <Text style={styles.backLabel}>Dhol</Text>
+                <Text style={styles.backLabel}>{tr("Dhol")}</Text>
                 <View style={styles.backBarWrap}>
                   <View
                     style={[styles.backBar, {
@@ -486,7 +488,7 @@ export function SongCard({
 
             <TouchableOpacity onPress={openYouTube} style={styles.backYtBtn} activeOpacity={0.8}>
               <Feather name="youtube" size={14} color={theme.accent} />
-              <Text style={styles.backYtText}>Open on YouTube</Text>
+              <Text style={styles.backYtText}>{tr("Open on YouTube")}</Text>
             </TouchableOpacity>
           </View>
         </Animated2.View>

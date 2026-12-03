@@ -1,4 +1,5 @@
 import type { Song } from "@/constants/data";
+import { msg } from "@/constants/ui-strings";
 import { resolveApiBaseUrl } from "@/lib/app-profile-api";
 import type { PlaybackMode } from "@/lib/profile-state";
 
@@ -60,7 +61,7 @@ export async function resolveSongAudioSource(
       url: song.previewUrl.trim(),
       artworkUrl: song.artworkUrl?.trim() || null,
       durationMs: null,
-      label: "Preview",
+      label: msg("Preview"),
       provider: "custom" as const,
       storeUrl: null,
     };
@@ -105,7 +106,7 @@ export async function resolveSongAudioSource(
             typeof payload.durationMs === "number" && Number.isFinite(payload.durationMs)
               ? payload.durationMs
               : null,
-          label: "Apple Music preview",
+          label: msg("Apple Music preview"),
           provider: "apple_music" as const,
           storeUrl: buildAppleMusicSearchUrl(
             typeof payload.matchedTitle === "string" && payload.matchedTitle.trim() ? payload.matchedTitle : song.title,

@@ -1,6 +1,7 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatus } from "expo-audio";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Song } from "@/constants/data";
+import { msg } from "@/constants/ui-strings";
 import { useApp } from "@/context/AppContext";
 import { resolveSongAudioSource } from "@/lib/song-preview";
 import type { PlaybackMode } from "@/lib/profile-state";
@@ -49,7 +50,7 @@ function waitUntilLoaded(player: AudioPlayer): Promise<boolean> {
 }
 
 function getPlaybackLoadingLabel(_song: Song, _playbackMode: PlaybackMode): string {
-  return "Looking up preview";
+  return msg("Looking up preview");
 }
 
 export function PlaybackProvider({ children }: { children: React.ReactNode }) {
@@ -193,7 +194,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
         resetPlaybackState();
         return {
           ok: false,
-          reason: "No in-app preview is available for this song yet.",
+          reason: msg("No in-app preview is available for this song yet."),
         };
       }
 
@@ -222,7 +223,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       }
       if (!loaded) {
         await stopPlayback();
-        return { ok: false, reason: "This song preview could not be played." };
+        return { ok: false, reason: msg("This song preview could not be played.") };
       }
 
       return { ok: true };
@@ -230,7 +231,7 @@ export function PlaybackProvider({ children }: { children: React.ReactNode }) {
       await stopPlayback();
       return {
         ok: false,
-        reason: "Could not start the in-app preview right now.",
+        reason: msg("Could not start the in-app preview right now."),
       };
     }
   }, [

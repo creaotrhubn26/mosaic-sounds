@@ -1,15 +1,17 @@
 import { Link, Stack } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
+import { useTr } from "@/hooks/useTr";
 
 export default function NotFoundScreen() {
+  const tr = useTr();
   return (
     <>
-      <Stack.Screen options={{ title: "Oops!" }} />
+      <Stack.Screen options={{ title: tr("Oops!") }} />
       <View style={styles.container}>
-        <Text style={styles.title}>This screen doesn&apos;t exist.</Text>
+        <Text style={styles.title}>{tr("This screen doesn't exist.")}</Text>
 
         <Link href="/" style={styles.link}>
-          <Text style={styles.linkText}>Go to home screen!</Text>
+          <Text style={styles.linkText}>{tr("Go to home screen!")}</Text>
         </Link>
       </View>
     </>

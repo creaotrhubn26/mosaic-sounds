@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
+import { makeTr, type Tr } from "@/constants/ui-strings";
 
 export type PushToken = string;
 
@@ -102,7 +103,7 @@ function reminderIdFor(eventDate: string): string {
  */
 export async function scheduleEventDayBeforeReminder(
   eventDateIso: string,
-  options?: { eventLabel?: string; setCount?: number },
+  options?: { eventLabel?: string; setCount?: number; tr?: Tr },
 ): Promise<"scheduled" | "skipped" | "permission_denied" | "unsupported"> {
   if (Platform.OS === "web") return "unsupported";
 
@@ -128,16 +129,21 @@ export async function scheduleEventDayBeforeReminder(
   }
   if (finalStatus !== "granted") return "permission_denied";
 
-  const eventLabel = options?.eventLabel?.trim() || "your event";
-  const setHint = options?.setCount && options.setCount > 0
-    ? ` ${options.setCount} set${options.setCount === 1 ? "" : "s"} ready to share.`
-    : "";
+  // The reminder text is fixed when it is scheduled, so it uses the app language of that moment.
+  const tr = options?.tr ?? makeTr();
+  const event = options?.eventLabel?.trim() || tr("Your event");
+  const count = options?.setCount ?? 0;
+  const body = count === 1
+    ? tr("{event} is tomorrow. 1 set ready to share. Tap to open Mosaic Beats and share the playlist.", { event })
+    : count > 1
+      ? tr("{event} is tomorrow. {count} sets ready to share. Tap to open Mosaic Beats and share the playlist.", { event, count })
+      : tr("{event} is tomorrow. Tap to open Mosaic Beats and share the playlist.", { event });
 
   await Notifications.scheduleNotificationAsync({
     identifier: reminderIdFor(eventDateIso),
     content: {
-      title: "Send your DJ the link",
-      body: `${eventLabel} is tomorrow.${setHint} Tap to open Mosaic Beats and share the playlist.`,
+      title: tr("Send your DJ the link"),
+      body,
       sound: true,
       data: { type: "event-reminder", eventDate: eventDateIso },
     },

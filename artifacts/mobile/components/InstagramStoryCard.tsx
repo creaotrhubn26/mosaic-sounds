@@ -1,6 +1,7 @@
 import { LinearGradient } from "expo-linear-gradient";
 import React, { forwardRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useTr } from "@/hooks/useTr";
 
 export interface StoryCardSong {
   title: string;
@@ -20,6 +21,7 @@ const GOLD = "#D4A017";
 
 const InstagramStoryCard = forwardRef<View, InstagramStoryCardProps>(
   ({ setName, momentLabel, coupleNames, songs, accentColor = "#C8102E" }, ref) => {
+    const tr = useTr();
     const displaySongs = songs.slice(0, 10);
     const avgEnergy =
       songs.length > 0
@@ -27,7 +29,7 @@ const InstagramStoryCard = forwardRef<View, InstagramStoryCardProps>(
         : 0;
 
     const energyLabel =
-      avgEnergy >= 70 ? "High Energy" : avgEnergy >= 45 ? "Mid Energy" : "Chill";
+      avgEnergy >= 70 ? tr("High Energy") : avgEnergy >= 45 ? tr("Mid Energy") : tr("Chill");
 
     const energyDots = Math.round(avgEnergy / 20);
 
@@ -96,7 +98,11 @@ const InstagramStoryCard = forwardRef<View, InstagramStoryCardProps>(
               </View>
             ))}
             {songs.length > 10 && (
-              <Text style={styles.moreSongs}>+{songs.length - 10} more songs</Text>
+              <Text style={styles.moreSongs}>
+                {songs.length - 10 === 1
+                  ? tr("+1 more song")
+                  : tr("+{count} more songs", { count: songs.length - 10 })}
+              </Text>
             )}
           </View>
 
@@ -107,7 +113,7 @@ const InstagramStoryCard = forwardRef<View, InstagramStoryCardProps>(
               <Text style={[styles.statValue, { color: accentColor }]}>
                 {songs.length}
               </Text>
-              <Text style={styles.statLabel}>Songs</Text>
+              <Text style={styles.statLabel}>{tr("Songs")}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statBlock}>
@@ -127,15 +133,15 @@ const InstagramStoryCard = forwardRef<View, InstagramStoryCardProps>(
             <View style={styles.statDivider} />
             <View style={styles.statBlock}>
               <Text style={[styles.statValue, { color: GOLD }]}>
-                ~{Math.round(songs.length * 3.5)}m
+                {tr("~{minutes}m", { minutes: Math.round(songs.length * 3.5) })}
               </Text>
-              <Text style={styles.statLabel}>Runtime</Text>
+              <Text style={styles.statLabel}>{tr("Runtime")}</Text>
             </View>
           </View>
 
           <View style={styles.footer}>
             <Text style={styles.footerTagline}>
-              Multicultural wedding music planning
+              {tr("Multicultural wedding music planning")}
             </Text>
             <Text style={[styles.footerBrand, { color: accentColor }]}>
               mosaicbeats.app

@@ -12,6 +12,7 @@ import {
   useColorScheme,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTr } from "@/hooks/useTr";
 
 export type ErrorFallbackProps = {
   error: Error;
@@ -22,6 +23,8 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const insets = useSafeAreaInsets();
+  // Usually rendered outside AppProvider, where tr() falls back to English.
+  const tr = useTr();
 
   const theme = {
     background: isDark ? "#000000" : "#FFFFFF",
@@ -79,11 +82,11 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
 
       <View style={styles.content}>
         <Text style={[styles.title, { color: theme.text }]}>
-          Something went wrong
+          {tr("Something went wrong")}
         </Text>
 
         <Text style={[styles.message, { color: theme.textSecondary }]}>
-          Please reload the app to continue.
+          {tr("Please reload the app to continue.")}
         </Text>
 
         <Pressable
@@ -98,7 +101,7 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           ]}
         >
           <Text style={[styles.buttonText, { color: theme.buttonText }]}>
-            Try Again
+            {tr("Try Again")}
           </Text>
         </Pressable>
       </View>

@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
+import { msg } from "@/constants/ui-strings";
 import {
   LEGACY_STORAGE_KEYS,
   defaultProfileState,
@@ -246,7 +247,7 @@ export async function fetchYouTubeStatus(
   );
 
   if (response.status === 401) {
-    throw new Error("Sign in first");
+    throw new Error(msg("Sign in first"));
   }
 
   if (!response.ok) {
@@ -279,7 +280,7 @@ export async function connectYouTubeAccount(
   );
 
   if (response.status === 401) {
-    throw new Error("Sign in first");
+    throw new Error(msg("Sign in first"));
   }
 
   if (!response.ok) {
@@ -291,16 +292,16 @@ export async function connectYouTubeAccount(
   const payload = (await response.json()) as { startUrl?: string };
   const startUrl = typeof payload.startUrl === "string" ? payload.startUrl : "";
   if (!startUrl) {
-    throw new Error("YouTube connect URL is missing");
+    throw new Error(msg("YouTube connect URL is missing"));
   }
 
   const result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUri);
   if (result.type !== "success" || !result.url) {
     if (result.type === "cancel" || result.type === "dismiss") {
-      throw new Error("YouTube connect was cancelled");
+      throw new Error(msg("YouTube connect was cancelled"));
     }
 
-    throw new Error("YouTube connect failed");
+    throw new Error(msg("YouTube connect failed"));
   }
   return parseYouTubeConnectionStatusFromCallbackUrl(result.url);
 }
@@ -318,7 +319,7 @@ function getSpotifyAuthReturnUrl(): string {
 
 export async function fetchSpotifyStatus(getToken: GetToken): Promise<SpotifyConnectionStatus> {
   const response = await authenticatedFetch("/api/spotify/status", { method: "GET" }, { getToken });
-  if (response.status === 401) throw new Error("Sign in first");
+  if (response.status === 401) throw new Error(msg("Sign in first"));
   if (!response.ok) throw new Error(await readErrorMessage(response, `Spotify status failed with ${response.status}`));
   const raw = (await response.json()) as Record<string, unknown>;
   return { connected: raw.connected === true, displayName: typeof raw.displayName === "string" ? raw.displayName : null };
@@ -331,14 +332,14 @@ export async function connectSpotifyAccount(getToken: GetToken): Promise<Spotify
     { method: "POST", body: JSON.stringify({ redirectUri }) },
     { getToken },
   );
-  if (response.status === 401) throw new Error("Sign in first");
+  if (response.status === 401) throw new Error(msg("Sign in first"));
   if (!response.ok) throw new Error(await readErrorMessage(response, `Spotify connect failed with ${response.status}`));
   const { startUrl } = (await response.json()) as { startUrl?: string };
-  if (!startUrl) throw new Error("Spotify connect URL is missing");
+  if (!startUrl) throw new Error(msg("Spotify connect URL is missing"));
 
   const result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUri);
   if (result.type !== "success" || !result.url) {
-    throw new Error(result.type === "cancel" || result.type === "dismiss" ? "Spotify connect was cancelled" : "Spotify connect failed");
+    throw new Error(result.type === "cancel" || result.type === "dismiss" ? msg("Spotify connect was cancelled") : msg("Spotify connect failed"));
   }
   const callback = new URL(result.url);
   const error = callback.searchParams.get("error");
@@ -368,7 +369,7 @@ export async function createSpotifyPlaylist(
     { method: "POST", body: JSON.stringify({ ...input, tracks: input.tracks.slice(0, 100) }) },
     { getToken },
   );
-  if (response.status === 401) throw new Error("Sign in first");
+  if (response.status === 401) throw new Error(msg("Sign in first"));
   if (!response.ok) throw new Error(await readErrorMessage(response, `Spotify playlist creation failed with ${response.status}`));
   const raw = (await response.json()) as Partial<CreateSpotifyPlaylistResult>;
   return {
@@ -392,7 +393,7 @@ export async function createYouTubePlaylist(
   );
 
   if (response.status === 401) {
-    throw new Error("Your YouTube connection expired. Reconnect your account.");
+    throw new Error(msg("Your YouTube connection expired. Reconnect your account."));
   }
 
   if (!response.ok) {
@@ -411,7 +412,7 @@ export async function createYouTubePlaylist(
   const addedCount = typeof raw.addedCount === "number" ? raw.addedCount : 0;
 
   if (!playlistId || !playlistUrl) {
-    throw new Error("YouTube playlist response was incomplete");
+    throw new Error(msg("YouTube playlist response was incomplete"));
   }
 
   return {

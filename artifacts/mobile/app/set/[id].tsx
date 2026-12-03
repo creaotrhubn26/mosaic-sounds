@@ -60,6 +60,8 @@ import { getYouTubeVideoId, songThumbnailUri, youTubeUrlForSong } from "@/lib/so
 import { Snackbar } from "@/components/ui/Snackbar";
 import { usePlayback } from "@/context/PlaybackContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import type { Tr } from "@/constants/ui-strings";
+import { useTr } from "@/hooks/useTr";
 import {
   connectSpotifyAccount,
   connectYouTubeAccount,
@@ -76,26 +78,31 @@ import AlternativesModal from "@/components/AlternativesModal";
 
 const SET_COLORS = ["#C8102E", "#D4A017", "#4A90D9", "#5CB85C", "#E67E22", "#9B59B6", "#1ABC9C"];
 
-function calcSetRuntime(songs: Song[]): string {
+function calcSetRuntime(songs: Song[], tr: Tr): string {
   const totalSec = songs.reduce((acc, s) => acc + (SONG_META[s.id]?.durationSec ?? 210), 0);
   const h = Math.floor(totalSec / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
+  if (h > 0) return tr("{hours}h {minutes}m", { hours: h, minutes: m });
+  if (m > 0) return tr("{minutes}m {seconds}s", { minutes: m, seconds: s });
+  return tr("{seconds}s", { seconds: s });
 }
 
-function formatDuration(songCount: number): string {
+function formatDuration(songCount: number, tr: Tr): string {
   const totalMin = Math.round(songCount * 3.5);
-  if (totalMin < 60) return `~${totalMin} min`;
+  if (totalMin < 60) return tr("~{minutes} min", { minutes: totalMin });
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  return m > 0 ? `~${h}h ${m}m` : `~${h}h`;
+  return m > 0 ? tr("~{hours}h {minutes}m", { hours: h, minutes: m }) : tr("~{hours}h", { hours: h });
+}
+
+function songCountText(count: number, tr: Tr): string {
+  return count === 1 ? tr("1 song") : tr("{count} songs", { count });
 }
 
 export default function SetDetailScreen() {
   const theme = useTheme();
+  const tr = useTr();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -118,6 +125,8 @@ export default function SetDetailScreen() {
   } = usePlayback();
   const set = sets.find((s) => s.id === id);
   const moment = set ? WEDDING_MOMENTS.find((m) => m.id === set.moment) : null;
+  // Display label only; the DJ-dashboard payload keeps the untranslated moment.label.
+  const momentLabel = moment ? tr(moment.label) : set?.moment ?? "";
   const [editMode, setEditMode] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showArc, setShowArc] = useState(false);
@@ -172,18 +181,18 @@ export default function SetDetailScreen() {
     const arc = [...low.slice(0, hL), ...mid.slice(0, hM), ...high, ...mid.slice(hM).reverse(), ...low.slice(hL).reverse()];
     reorderSongsInSet(id!, arc);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    Alert.alert("Energy Arc Applied", "Songs arranged: warmup → peak → cooldown.");
+    Alert.alert(tr("Energy Arc Applied"), tr("Songs arranged: warmup → peak → cooldown."));
   };
 
   const eventHostFallback = (() => {
     const et = (preferences.eventType ?? "wedding") as string;
-    if (et === "wedding" || et === "nikkah" || et === "mehendi" || et === "sangeet") return "Wedding Playlist";
-    if (et === "birthday") return "Birthday Playlist";
-    if (et === "corporate") return "Event Playlist";
-    if (et === "party") return "Party Playlist";
-    if (et === "sweet16") return "Sweet 16 Playlist";
-    if (et === "graduation") return "Graduation Playlist";
-    return "Event Playlist";
+    if (et === "wedding" || et === "nikkah" || et === "mehendi" || et === "sangeet") return tr("Wedding Playlist");
+    if (et === "birthday") return tr("Birthday Playlist");
+    if (et === "corporate") return tr("Event Playlist");
+    if (et === "party") return tr("Party Playlist");
+    if (et === "sweet16") return tr("Sweet 16 Playlist");
+    if (et === "graduation") return tr("Graduation Playlist");
+    return tr("Event Playlist");
   })();
 
   const buildShareText = (format: "standard" | "whatsapp" | "dj") => {
@@ -192,56 +201,56 @@ export default function SetDetailScreen() {
     if (format === "whatsapp") {
       const lines = [
         `${coupleHeader} — ${set.name}`,
-        `${moment?.label ?? set.moment}  |  ${set.songs.length} songs  |  ${formatDuration(set.songs.length)}`,
+        `${momentLabel}  |  ${songCountText(set.songs.length, tr)}  |  ${formatDuration(set.songs.length, tr)}`,
         "",
         ...set.songs.map((s, i) => {
           const note = set.songNotes?.[s.id];
           return `${i + 1}. *${s.title}* — ${s.artist}${note ? `\n   _${note}_` : ""}`;
         }),
         "",
-        "Made with Mosaic Beats",
+        tr("Made with Mosaic Beats"),
       ];
       return lines.join("\n");
     }
     if (format === "dj") {
       const lines = [
         `━━━━━━━━━━━━━━━━━━━━━━━━`,
-        `  DJ BRIEF — ${set.name}`,
+        `  ${tr("DJ BRIEF — {name}", { name: set.name })}`,
         `━━━━━━━━━━━━━━━━━━━━━━━━`,
         coupleHeader,
-        `Event: ${moment?.label ?? set.moment}`,
-        `Duration: ${formatDuration(set.songs.length)}`,
-        `Songs: ${set.songs.length}`,
+        tr("Event: {moment}", { moment: momentLabel }),
+        tr("Duration: {duration}", { duration: formatDuration(set.songs.length, tr) }),
+        tr("Songs: {count}", { count: set.songs.length }),
         ``,
         ...set.songs.map((s, i) => {
           const note = set.songNotes?.[s.id];
-          const bpm = s.bpmRange ? s.bpmRange.split("-")[0] + " BPM" : "";
-          const energy = `E:${s.energyScore}`;
+          const bpm = s.bpmRange ? tr("{bpm} BPM", { bpm: s.bpmRange.split("-")[0] }) : "";
+          const energy = tr("E:{energy}", { energy: s.energyScore });
           return [
             `#${i + 1}  ${s.title.toUpperCase()}`,
-            `   Artist: ${s.artist}`,
+            `   ${tr("Artist: {artist}", { artist: s.artist })}`,
             `   ${[bpm, energy].filter(Boolean).join("  |  ")}`,
-            note ? `   NOTE: ${note}` : "",
+            note ? `   ${tr("NOTE: {note}", { note })}` : "",
             `   ${youTubeUrlForSong(s)}`,
             "",
           ].filter(l => l !== undefined).join("\n");
         }),
         `━━━━━━━━━━━━━━━━━━━━━━━━`,
-        `Made with Mosaic Beats`,
+        tr("Made with Mosaic Beats"),
       ];
       return lines.join("\n");
     }
     const lines = [
       coupleHeader,
-      `${set.name}  |  Moment: ${moment?.label ?? set.moment}`,
-      `Songs: ${set.songs.length}  |  ${formatDuration(set.songs.length)}`,
+      `${set.name}  |  ${tr("Moment: {moment}", { moment: momentLabel })}`,
+      `${tr("Songs: {count}", { count: set.songs.length })}  |  ${formatDuration(set.songs.length, tr)}`,
       "",
       ...set.songs.map((s, i) => {
         const note = set.songNotes?.[s.id];
-        return `${i + 1}. ${s.title} — ${s.artist}${s.bpmRange ? ` (${s.bpmRange.split("-")[0]} BPM)` : ""}\n   ▶ ${youTubeUrlForSong(s)}${note ? `\n   📝 ${note}` : ""}`;
+        return `${i + 1}. ${s.title} — ${s.artist}${s.bpmRange ? ` (${tr("{bpm} BPM", { bpm: s.bpmRange.split("-")[0] })})` : ""}\n   ▶ ${youTubeUrlForSong(s)}${note ? `\n   📝 ${note}` : ""}`;
       }),
       "",
-      "Made with Mosaic Beats 🎶",
+      `${tr("Made with Mosaic Beats")} 🎶`,
     ];
     return lines.join("\n");
   };
@@ -253,29 +262,34 @@ export default function SetDetailScreen() {
     const url = `${resolveApiBaseUrl()}/dj-dashboard/#${hash}`;
     const et = (preferences.eventType ?? "wedding") as string;
     const eventLabel =
-      et === "birthday"   ? "birthday party" :
-      et === "corporate"  ? "event" :
-      et === "party"      ? "party" :
-      et === "mehendi"    ? "Mehendi celebration" :
-      et === "sangeet"    ? "Sangeet night" :
-      et === "nikkah"     ? "Nikkah ceremony" :
-      et === "sweet16"    ? "Sweet 16 party" :
-      et === "graduation" ? "graduation party" :
-      "wedding";
-    const names = preferences.coupleNames ? `${preferences.coupleNames}'s ` : `our `;
-    const momentStr = moment?.label ? ` (${moment.label})` : "";
+      et === "birthday"   ? tr("birthday party") :
+      et === "corporate"  ? tr("event") :
+      et === "party"      ? tr("party") :
+      et === "mehendi"    ? tr("Mehendi celebration") :
+      et === "sangeet"    ? tr("Sangeet night") :
+      et === "nikkah"     ? tr("Nikkah ceremony") :
+      et === "sweet16"    ? tr("Sweet 16 party") :
+      et === "graduation" ? tr("graduation party") :
+      tr("wedding");
+    const greeting = preferences.coupleNames
+      ? tr("Hi! Here's the DJ console link for {names}'s {event} 🎧", { names: preferences.coupleNames, event: eventLabel })
+      : tr("Hi! Here's the DJ console link for our {event} 🎧", { event: eventLabel });
     const songCount = set!.songs.length;
-    const duration = formatDuration(songCount);
-    const msg = [
-      `Hi! Here's the DJ console link for ${names}${eventLabel} 🎧`,
+    const duration = formatDuration(songCount, tr);
+    const tracks = songCount === 1 ? tr("1 track") : tr("{count} tracks", { count: songCount });
+    const details = moment
+      ? tr("Open it on your laptop or desktop before you start. Everything loads instantly — {tracks} ({duration}) ({moment}), BPM, energy scores and all the notes. No account needed.", { tracks, duration, moment: momentLabel })
+      : tr("Open it on your laptop or desktop before you start. Everything loads instantly — {tracks} ({duration}), BPM, energy scores and all the notes. No account needed.", { tracks, duration });
+    const message = [
+      greeting,
       ``,
       `👉 ${url}`,
       ``,
-      `Open it on your laptop or desktop before you start. Everything loads instantly — ${songCount} tracks (${duration})${momentStr}, BPM, energy scores and all the notes. No account needed.`,
+      details,
       ``,
-      `Powered by Mosaic Beats`,
+      tr("Powered by Mosaic Beats"),
     ].join("\n");
-    return { url, msg };
+    return { url, message };
   };
 
   const handleShare = async (format: "standard" | "whatsapp" | "dj" = "standard") => {
@@ -293,7 +307,7 @@ export default function SetDetailScreen() {
 
   const handleCaptureStoryCard = async () => {
     if (Platform.OS === "web" || !captureRef) {
-      Alert.alert("Not available", "The Instagram Story card export requires a native build.");
+      Alert.alert(tr("Not available"), tr("The Instagram Story card export requires a native build."));
       return;
     }
     if (!storyCardRef.current) return;
@@ -303,12 +317,12 @@ export default function SetDetailScreen() {
       const uri = await captureRef(storyCardRef, { format: "png", quality: 1, result: "tmpfile" });
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
-        await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Share your Wedding Playlist", UTI: "public.png" });
+        await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: tr("Share your Wedding Playlist"), UTI: "public.png" });
       } else {
-        Alert.alert("Saved", "Image saved to your device.");
+        Alert.alert(tr("Saved"), tr("Image saved to your device."));
       }
     } catch {
-      Alert.alert("Error", "Could not capture the story card. Please try again.");
+      Alert.alert(tr("Error"), tr("Could not capture the story card. Please try again."));
     } finally {
       setCapturingStory(false);
     }
@@ -319,7 +333,7 @@ export default function SetDetailScreen() {
     const couple = preferences.coupleNames ?? eventHostFallback;
     const rows = set.songs.map((s, i) => {
       const note = set.songNotes?.[s.id] ?? "";
-      const bpm = s.bpmRange ? s.bpmRange.split("-")[0] + " BPM" : "";
+      const bpm = s.bpmRange ? tr("{bpm} BPM", { bpm: s.bpmRange.split("-")[0] }) : "";
       return `<tr style="border-bottom:1px solid #2a1a1c">
         <td style="padding:10px 8px;color:#7A6055;font-size:12px;width:28px">${i + 1}</td>
         <td style="padding:10px 8px">
@@ -328,7 +342,7 @@ export default function SetDetailScreen() {
           ${note ? `<div style="font-size:11px;color:#D4A017;margin-top:4px">📝 ${note}</div>` : ""}
         </td>
         <td style="padding:10px 8px;text-align:right;font-size:11px;color:#D4A017;white-space:nowrap">${bpm}</td>
-        <td style="padding:10px 8px;text-align:right;font-size:11px;color:#C8102E;white-space:nowrap">E:${s.energyScore}</td>
+        <td style="padding:10px 8px;text-align:right;font-size:11px;color:#C8102E;white-space:nowrap">${tr("E:{energy}", { energy: s.energyScore })}</td>
       </tr>`;
     }).join("");
     return `<!DOCTYPE html><html><head><meta charset="utf-8"/>
@@ -339,18 +353,18 @@ export default function SetDetailScreen() {
     .body{padding:32px 40px}table{width:100%;border-collapse:collapse}.footer{margin-top:40px;padding-top:16px;border-top:1px solid #2a1a1c;text-align:center;color:#5A4045;font-size:11px}
     </style></head><body>
     <div class="cover">
-      <div class="sub">Wedding Music Brief</div>
+      <div class="sub">${tr("Wedding Music Brief")}</div>
       <h1>${set.name}</h1>
-      <div style="color:#9A7A75;margin-top:6px">${moment?.label ?? set.moment}</div>
+      <div style="color:#9A7A75;margin-top:6px">${momentLabel}</div>
       ${couple ? `<div style="color:#FAF0E6;margin-top:4px;font-size:14px">${couple}</div>` : ""}
       <div class="meta">
-        <div class="metaitem"><div class="metaval">${set.songs.length}</div><div class="metalabel">Songs</div></div>
-        <div class="metaitem"><div class="metaval">${formatDuration(set.songs.length)}</div><div class="metalabel">Runtime</div></div>
-        <div class="metaitem"><div class="metaval">${set.songs.length > 0 ? Math.round(set.songs.reduce((a,s)=>a+s.energyScore,0)/set.songs.length) : 0}</div><div class="metalabel">Avg Energy</div></div>
+        <div class="metaitem"><div class="metaval">${set.songs.length}</div><div class="metalabel">${tr("Songs")}</div></div>
+        <div class="metaitem"><div class="metaval">${formatDuration(set.songs.length, tr)}</div><div class="metalabel">${tr("Runtime")}</div></div>
+        <div class="metaitem"><div class="metaval">${set.songs.length > 0 ? Math.round(set.songs.reduce((a,s)=>a+s.energyScore,0)/set.songs.length) : 0}</div><div class="metalabel">${tr("Avg Energy")}</div></div>
       </div>
     </div>
     <div class="body"><table><tbody>${rows}</tbody></table>
-    <div class="footer">Generated by Mosaic Beats · Multicultural Wedding Music Planning</div>
+    <div class="footer">${tr("Generated by Mosaic Beats · Multicultural Wedding Music Planning")}</div>
     </div></body></html>`;
   };
 
@@ -363,12 +377,12 @@ export default function SetDetailScreen() {
       const { uri } = await Print.printToFileAsync({ html, base64: false });
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
-        await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: `${set.name} — DJ Brief`, UTI: "com.adobe.pdf" });
+        await Sharing.shareAsync(uri, { mimeType: "application/pdf", dialogTitle: tr("{name} — DJ Brief", { name: set.name }), UTI: "com.adobe.pdf" });
       } else {
         await Print.printAsync({ html });
       }
     } catch {
-      Alert.alert("Error", "Could not generate PDF. Please try again.");
+      Alert.alert(tr("Error"), tr("Could not generate PDF. Please try again."));
     } finally {
       setGeneratingPdf(false);
     }
@@ -377,11 +391,11 @@ export default function SetDetailScreen() {
   const handleCreateSpotifyPlaylist = async () => {
     if (!set) return;
     if (!isAuthenticated) {
-      Alert.alert("Sign in first", "Sign in under Settings → Account before creating a Spotify playlist.");
+      Alert.alert(tr("Sign in first"), tr("Sign in under Settings → Account before creating a Spotify playlist."));
       return;
     }
     if (set.songs.length === 0) {
-      Alert.alert("No songs yet", "Add songs to this set before exporting it to Spotify.");
+      Alert.alert(tr("No songs yet"), tr("Add songs to this set before exporting it to Spotify."));
       return;
     }
     try {
@@ -396,16 +410,22 @@ export default function SetDetailScreen() {
       }, getToken);
       setShowShareOptions(false);
       const missing = result.unmatched.length;
+      const missingTitles = `${result.unmatched.slice(0, 3).map((t) => t.title).join(", ")}${missing > 3 ? "…" : ""}`;
       const missingCopy = missing > 0
-        ? `\n\n${missing} song${missing === 1 ? " wasn't" : "s weren't"} found on Spotify: ${result.unmatched.slice(0, 3).map((t) => t.title).join(", ")}${missing > 3 ? "…" : ""}`
+        ? `\n\n${missing === 1
+          ? tr("1 song wasn't found on Spotify: {titles}", { titles: missingTitles })
+          : tr("{count} songs weren't found on Spotify: {titles}", { count: missing, titles: missingTitles })}`
         : "";
-      Alert.alert("Spotify playlist created", `${result.addedCount} song${result.addedCount === 1 ? "" : "s"} added to a private playlist.${missingCopy}`, [
-        { text: "Open in Spotify", onPress: () => Linking.openURL(result.playlistUrl) },
-        { text: "Done", style: "cancel" },
+      const addedCopy = result.addedCount === 1
+        ? tr("1 song added to a private playlist.")
+        : tr("{count} songs added to a private playlist.", { count: result.addedCount });
+      Alert.alert(tr("Spotify playlist created"), `${addedCopy}${missingCopy}`, [
+        { text: tr("Open in Spotify"), onPress: () => Linking.openURL(result.playlistUrl) },
+        { text: tr("Done"), style: "cancel" },
       ]);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not create Spotify playlist";
-      if (message !== "Spotify connect was cancelled") Alert.alert("Could not create Spotify playlist", message);
+      if (message !== "Spotify connect was cancelled") Alert.alert(tr("Could not create Spotify playlist"), tr(message));
     } finally {
       setCreatingSpotifyPlaylist(false);
     }
@@ -414,7 +434,7 @@ export default function SetDetailScreen() {
   const handleCreateYouTubePlaylist = async () => {
     if (!set) return;
     if (!isAuthenticated) {
-      Alert.alert("Sign in first", "Sign in under Settings → Account before creating a YouTube playlist.");
+      Alert.alert(tr("Sign in first"), tr("Sign in under Settings → Account before creating a YouTube playlist."));
       return;
     }
     try {
@@ -430,14 +450,18 @@ export default function SetDetailScreen() {
       }, getToken);
       setShowShareOptions(false);
       const failedCount = result.failedVideoIds.length;
-      const failureCopy = failedCount > 0 ? ` ${failedCount} song${failedCount === 1 ? "" : "s"} could not be added.` : "";
-      Alert.alert("YouTube playlist created", `"${result.title}" is ready on YouTube.${failureCopy}`, [
-        { text: "Open Playlist", onPress: () => Linking.openURL(result.playlistUrl) },
-        { text: "Done", style: "cancel" },
+      const failureCopy = failedCount === 0
+        ? ""
+        : failedCount === 1
+          ? ` ${tr("1 song could not be added.")}`
+          : ` ${tr("{count} songs could not be added.", { count: failedCount })}`;
+      Alert.alert(tr("YouTube playlist created"), `${tr("\"{title}\" is ready on YouTube.", { title: result.title })}${failureCopy}`, [
+        { text: tr("Open Playlist"), onPress: () => Linking.openURL(result.playlistUrl) },
+        { text: tr("Done"), style: "cancel" },
       ]);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not create YouTube playlist";
-      if (message !== "YouTube connect was cancelled") Alert.alert("Could not create YouTube playlist", message);
+      if (message !== "YouTube connect was cancelled") Alert.alert(tr("Could not create YouTube playlist"), tr(message));
     } finally {
       setCreatingYouTubePlaylist(false);
     }
@@ -445,13 +469,13 @@ export default function SetDetailScreen() {
 
   const handleNfcWrite = async () => {
     if (Platform.OS === "web" || !NfcManager) {
-      Alert.alert("Not available", "NFC writing requires a native development build.");
+      Alert.alert(tr("Not available"), tr("NFC writing requires a native development build."));
       return;
     }
     setNfcWriting(true);
     try {
       const supported = await NfcManager.isSupported();
-      if (!supported) { Alert.alert("NFC not supported", "Your device does not support NFC."); setNfcWriting(false); return; }
+      if (!supported) { Alert.alert(tr("NFC not supported"), tr("Your device does not support NFC.")); setNfcWriting(false); return; }
       await NfcManager.start();
       await NfcManager.requestTechnology(NfcTech.Ndef);
       const payload = buildShareText("dj");
@@ -460,10 +484,10 @@ export default function SetDetailScreen() {
       await NfcManager.cancelTechnologyRequest();
       setShowNfcModal(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("Written!", "Set brief written to NFC tag successfully.");
+      Alert.alert(tr("Written!"), tr("Set brief written to NFC tag successfully."));
     } catch {
       await NfcManager.cancelTechnologyRequest().catch(() => {});
-      Alert.alert("NFC Error", "Could not write to tag. Make sure the tag is compatible and held steady.");
+      Alert.alert(tr("NFC Error"), tr("Could not write to tag. Make sure the tag is compatible and held steady."));
     } finally {
       setNfcWriting(false);
     }
@@ -479,9 +503,9 @@ export default function SetDetailScreen() {
     if ((preferences.playbackMode ?? "preview_only") === "youtube") { handleOpenYouTube(song); return; }
     const result = await toggleSongPlayback(song);
     if (!result.ok) {
-      Alert.alert("Preview unavailable", result.reason, [
-        { text: "Not now", style: "cancel" },
-        { text: "Open YouTube", onPress: () => handleOpenYouTube(song) },
+      Alert.alert(tr("Preview unavailable"), tr(result.reason), [
+        { text: tr("Not now"), style: "cancel" },
+        { text: tr("Open YouTube"), onPress: () => handleOpenYouTube(song) },
       ]);
     }
   };
@@ -546,7 +570,7 @@ export default function SetDetailScreen() {
         <Pressable onPress={() => router.back()} style={[styles.backBtnAbs, { top: topPad + 8, left: 16 }]}>
           <Feather name="arrow-left" size={22} color={theme.text} />
         </Pressable>
-        <View style={styles.notFound}><Text style={styles.notFoundText}>Set not found</Text></View>
+        <View style={styles.notFound}><Text style={styles.notFoundText}>{tr("Set not found")}</Text></View>
       </View>
     );
   }
@@ -578,7 +602,7 @@ export default function SetDetailScreen() {
       activeOpacity={0.85}
     >
       <Feather name="trash-2" size={20} color="#FFFFFF" />
-      <Text style={styles.swipeRemoveText}>Remove</Text>
+      <Text style={styles.swipeRemoveText}>{tr("Remove")}</Text>
     </TouchableOpacity>
   );
 
@@ -594,24 +618,24 @@ export default function SetDetailScreen() {
           <Text style={styles.songTitle} numberOfLines={1}>{song.title}</Text>
           <Text style={styles.songArtist} numberOfLines={1}>{song.artist}</Text>
           <View style={styles.songTags}>
-            <TagChip label={song.energyScore >= 75 ? "High Energy" : song.energyScore >= 45 ? "Mid Energy" : "Chill"} variant="energy" />
+            <TagChip label={song.energyScore >= 75 ? tr("High Energy") : song.energyScore >= 45 ? tr("Mid Energy") : tr("Chill")} variant="energy" />
             {otherSets.length > 0 && (
               <View style={styles.dupWarn}>
                 <Feather name="alert-circle" size={10} color={theme.gold} />
-                <Text style={styles.dupWarnText}>Also in {otherSets[0]}</Text>
+                <Text style={styles.dupWarnText}>{tr("Also in {name}", { name: otherSets[0] })}</Text>
               </View>
             )}
             {song.bpmRange && (
               <View style={styles.bpmPill}>
-                <Text style={styles.bpmText}>{song.bpmRange.split("-")[0]} BPM</Text>
+                <Text style={styles.bpmText}>{tr("{bpm} BPM", { bpm: song.bpmRange.split("-")[0] })}</Text>
               </View>
             )}
-            {song.dholScore > 70 && <TagChip label="Dhol" variant="culture" />}
+            {song.dholScore > 70 && <TagChip label={tr("Dhol")} variant="culture" />}
           </View>
           {editMode ? (
             <TextInput
               style={styles.djNoteInput}
-              placeholder="Add DJ note (e.g. fade in at 0:45)..."
+              placeholder={tr("Add DJ note (e.g. fade in at 0:45)...")}
               placeholderTextColor={theme.muted}
               value={set.songNotes?.[song.id] ?? ""}
               onChangeText={(text) => updateSongNote(id!, song.id, text)}
@@ -699,7 +723,7 @@ export default function SetDetailScreen() {
           onPress={() => router.back()}
           style={styles.backBtn}
           accessibilityRole="button"
-          accessibilityLabel="Go back"
+          accessibilityLabel={tr("Go back")}
         >
           <Feather name="arrow-left" size={22} color={theme.text} />
         </Pressable>
@@ -708,7 +732,7 @@ export default function SetDetailScreen() {
             onPress={() => setShowColorPicker(v => !v)}
             style={[styles.actionBtn, { borderColor: accentColor }]}
             accessibilityRole="button"
-            accessibilityLabel="Change set color"
+            accessibilityLabel={tr("Change set color")}
             accessibilityState={{ expanded: showColorPicker }}
           >
             <View style={[styles.colorDot, { backgroundColor: accentColor }]} />
@@ -717,7 +741,7 @@ export default function SetDetailScreen() {
             onPress={() => router.push({ pathname: "/set/dj/[id]", params: { id: set.id } })}
             style={styles.actionBtn}
             accessibilityRole="button"
-            accessibilityLabel="Open DJ mode"
+            accessibilityLabel={tr("Open DJ mode")}
           >
             <Feather name="monitor" size={18} color={theme.textSecondary} />
           </Pressable>
@@ -725,7 +749,7 @@ export default function SetDetailScreen() {
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setEditMode(v => !v); }}
             style={[styles.actionBtn, editMode && styles.actionBtnActive]}
             accessibilityRole="button"
-            accessibilityLabel={editMode ? "Exit edit mode" : "Edit set"}
+            accessibilityLabel={editMode ? tr("Exit edit mode") : tr("Edit set")}
             accessibilityState={{ selected: editMode }}
           >
             <Feather name="edit-2" size={18} color={editMode ? "#FFFFFF" : theme.textSecondary} />
@@ -735,8 +759,8 @@ export default function SetDetailScreen() {
               onPress={() => { setReorderData([...set.songs]); setShowReorderModal(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
               style={styles.actionBtn}
               accessibilityRole="button"
-              accessibilityLabel="Reorder songs"
-              accessibilityHint="Opens a reorderable list; long-press the grip to drag"
+              accessibilityLabel={tr("Reorder songs")}
+              accessibilityHint={tr("Opens a reorderable list; long-press the grip to drag")}
             >
               <Feather name="menu" size={18} color={theme.textSecondary} />
             </Pressable>
@@ -745,7 +769,7 @@ export default function SetDetailScreen() {
             onPress={() => setShowShareOptions(true)}
             style={styles.actionBtn}
             accessibilityRole="button"
-            accessibilityLabel="Share set"
+            accessibilityLabel={tr("Share set")}
           >
             <Feather name="share-2" size={18} color={theme.textSecondary} />
           </Pressable>
@@ -784,7 +808,7 @@ export default function SetDetailScreen() {
             <View style={styles.setInfo}>
               <View style={styles.momentTag}>
                 <Feather name="music" size={13} color={theme.gold} />
-                <Text style={styles.momentTagText}>{moment?.label ?? set.moment}</Text>
+                <Text style={styles.momentTagText}>{momentLabel}</Text>
               </View>
               <Text style={styles.setName}>{set.name}</Text>
               {preferences.coupleNames && (
@@ -796,30 +820,30 @@ export default function SetDetailScreen() {
               <View style={styles.setStats}>
                 <View style={styles.statPill}>
                   <Feather name="music" size={13} color={theme.textSecondary} />
-                  <Text style={styles.statPillText}>{set.songs.length} songs</Text>
+                  <Text style={styles.statPillText}>{songCountText(set.songs.length, tr)}</Text>
                 </View>
                 {set.songs.length > 0 && (
                   <View style={styles.statPill}>
                     <Feather name="clock" size={13} color={theme.textSecondary} />
-                    <Text style={styles.statPillText}>{calcSetRuntime(set.songs)}</Text>
+                    <Text style={styles.statPillText}>{calcSetRuntime(set.songs, tr)}</Text>
                   </View>
                 )}
                 {avgEnergy > 0 && (
                   <View style={styles.statPill}>
                     <Feather name="zap" size={13} color={theme.textSecondary} />
-                    <Text style={styles.statPillText}>Avg {avgEnergy}</Text>
+                    <Text style={styles.statPillText}>{tr("Avg {energy}", { energy: avgEnergy })}</Text>
                   </View>
                 )}
                 {set.songs.length > 0 && (
                   <Pressable onPress={() => setShowArc(v => !v)} style={[styles.statPill, showArc && styles.statPillActive]}>
                     <Feather name="activity" size={13} color={showArc ? theme.accent : theme.textSecondary} />
-                    <Text style={[styles.statPillText, showArc && { color: theme.accent }]}>Energy Arc</Text>
+                    <Text style={[styles.statPillText, showArc && { color: theme.accent }]}>{tr("Energy Arc")}</Text>
                   </Pressable>
                 )}
                 {set.songs.length > 1 && (
                   <Pressable onPress={handleAutoEnergySort} style={styles.statPill}>
                     <Feather name="trending-up" size={13} color={theme.gold} />
-                    <Text style={[styles.statPillText, { color: theme.gold }]}>Auto-Sort Arc</Text>
+                    <Text style={[styles.statPillText, { color: theme.gold }]}>{tr("Auto-Sort Arc")}</Text>
                   </Pressable>
                 )}
               </View>
@@ -827,7 +851,7 @@ export default function SetDetailScreen() {
 
             {showArc && set.songs.length > 0 && (
               <View style={styles.arcCard}>
-                <Text style={styles.arcTitle}>Energy Arc</Text>
+                <Text style={styles.arcTitle}>{tr("Energy Arc")}</Text>
                 <EnergyArcChart energyScores={set.songs.map(s => s.energyScore)} height={72} />
               </View>
             )}
@@ -840,9 +864,9 @@ export default function SetDetailScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Feather name="music" size={36} color={theme.muted} />
-            <Text style={styles.emptyText}>No songs in this set yet</Text>
+            <Text style={styles.emptyText}>{tr("No songs in this set yet")}</Text>
             <Pressable onPress={() => router.back()} style={styles.addMoreBtn}>
-              <Text style={styles.addMoreText}>Browse Moments</Text>
+              <Text style={styles.addMoreText}>{tr("Browse Moments")}</Text>
             </Pressable>
           </View>
         }
@@ -854,23 +878,23 @@ export default function SetDetailScreen() {
       {set.songs.length > 0 && (
         <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
           <Pressable
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); duplicateSet(id!); Alert.alert("Duplicated", `"${set.name} (Copy)" created`); }}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); duplicateSet(id!); Alert.alert(tr("Duplicated"), tr("\"{name}\" created", { name: `${set.name} (Copy)` })); }}
             style={styles.dupeBtn}
           >
             <Feather name="copy" size={16} color={theme.textSecondary} />
-            <Text style={styles.dupeBtnText}>Duplicate</Text>
+            <Text style={styles.dupeBtnText}>{tr("Duplicate")}</Text>
           </Pressable>
           <Pressable onPress={() => router.push({ pathname: "/song/add", params: { setId: id } })} style={styles.customSongBtn}>
             <Feather name="plus-circle" size={16} color={theme.textSecondary} />
           </Pressable>
           <Pressable onPress={() => setShowShareOptions(true)} style={styles.shareBtn}>
             <Feather name="share-2" size={18} color={theme.accent} />
-            <Text style={styles.shareBtnText}>Share</Text>
+            <Text style={styles.shareBtnText}>{tr("Share")}</Text>
           </Pressable>
           <Pressable onPress={() => router.push({ pathname: "/set/dj/[id]", params: { id: set.id } })} style={styles.djBtn}>
             <LinearGradient colors={[theme.accent, theme.deepAccent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.djBtnGradient}>
               <Feather name="monitor" size={18} color="#FFFFFF" />
-              <Text style={styles.djBtnText}>DJ Mode</Text>
+              <Text style={styles.djBtnText}>{tr("DJ Mode")}</Text>
             </LinearGradient>
           </Pressable>
         </View>
@@ -881,14 +905,14 @@ export default function SetDetailScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Share Set</Text>
+            <Text style={styles.modalTitle}>{tr("Share Set")}</Text>
             <Pressable onPress={() => { setShowShareOptions(false); handleShare("standard"); }} style={styles.shareOption}>
               <View style={[styles.shareOptionIcon, { backgroundColor: `${theme.accent}20` }]}>
                 <Feather name="share-2" size={20} color={theme.accent} />
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>Standard Share</Text>
-                <Text style={styles.shareOptionSub}>Song list with YouTube links + BPM</Text>
+                <Text style={styles.shareOptionTitle}>{tr("Standard Share")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Song list with YouTube links + BPM")}</Text>
               </View>
             </Pressable>
             <Pressable onPress={() => { setShowShareOptions(false); handleShare("whatsapp"); }} style={styles.shareOption}>
@@ -896,8 +920,8 @@ export default function SetDetailScreen() {
                 <Feather name="message-circle" size={20} color="#25D366" />
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>WhatsApp Format</Text>
-                <Text style={styles.shareOptionSub}>Bold title, italic notes, easy to read</Text>
+                <Text style={styles.shareOptionTitle}>{tr("WhatsApp Format")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Bold title, italic notes, easy to read")}</Text>
               </View>
             </Pressable>
             <Pressable onPress={() => { setShowShareOptions(false); handleShare("dj"); }} style={styles.shareOption}>
@@ -905,8 +929,8 @@ export default function SetDetailScreen() {
                 <Feather name="headphones" size={20} color={theme.gold} />
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>Send to DJ</Text>
-                <Text style={styles.shareOptionSub}>Formal brief with BPM, energy, DJ notes</Text>
+                <Text style={styles.shareOptionTitle}>{tr("Send to DJ")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Formal brief with BPM, energy, DJ notes")}</Text>
               </View>
             </Pressable>
             <Pressable onPress={handleCreateYouTubePlaylist} style={styles.shareOption} disabled={creatingYouTubePlaylist}>
@@ -914,8 +938,8 @@ export default function SetDetailScreen() {
                 {creatingYouTubePlaylist ? <ActivityIndicator size="small" color="#FF0000" /> : <Feather name="youtube" size={20} color="#FF0000" />}
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>{creatingYouTubePlaylist ? "Creating YouTube Playlist..." : "Create YouTube Playlist"}</Text>
-                <Text style={styles.shareOptionSub}>Connect YouTube once, then build this set as an unlisted playlist</Text>
+                <Text style={styles.shareOptionTitle}>{creatingYouTubePlaylist ? tr("Creating YouTube Playlist...") : tr("Create YouTube Playlist")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Connect YouTube once, then build this set as an unlisted playlist")}</Text>
               </View>
             </Pressable>
             <Pressable onPress={handleCreateSpotifyPlaylist} style={styles.shareOption} disabled={creatingSpotifyPlaylist}>
@@ -923,8 +947,8 @@ export default function SetDetailScreen() {
                 {creatingSpotifyPlaylist ? <ActivityIndicator size="small" color="#1DB954" /> : <Feather name="music" size={20} color="#1DB954" />}
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>{creatingSpotifyPlaylist ? "Creating Spotify Playlist..." : "Create Spotify Playlist"}</Text>
-                <Text style={styles.shareOptionSub}>Connect Spotify once, then save this set as a private playlist</Text>
+                <Text style={styles.shareOptionTitle}>{creatingSpotifyPlaylist ? tr("Creating Spotify Playlist...") : tr("Create Spotify Playlist")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Connect Spotify once, then save this set as a private playlist")}</Text>
               </View>
             </Pressable>
             <Pressable onPress={() => { setShowShareOptions(false); setTimeout(() => setShowStoryModal(true), 300); }} style={styles.shareOption}>
@@ -932,8 +956,8 @@ export default function SetDetailScreen() {
                 <Feather name="instagram" size={20} color="#E1306C" />
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>Instagram Story Card</Text>
-                <Text style={styles.shareOptionSub}>Beautiful image card — save & share to Stories</Text>
+                <Text style={styles.shareOptionTitle}>{tr("Instagram Story Card")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Beautiful image card — save & share to Stories")}</Text>
               </View>
             </Pressable>
             <Pressable onPress={() => { setShowShareOptions(false); setTimeout(handleExportPdf, 300); }} style={styles.shareOption} disabled={generatingPdf}>
@@ -941,8 +965,8 @@ export default function SetDetailScreen() {
                 {generatingPdf ? <ActivityIndicator size="small" color="#4A90D9" /> : <Feather name="file-text" size={20} color="#4A90D9" />}
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>Export as PDF</Text>
-                <Text style={styles.shareOptionSub}>Formatted DJ brief — dark theme, printer-ready</Text>
+                <Text style={styles.shareOptionTitle}>{tr("Export as PDF")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Formatted DJ brief — dark theme, printer-ready")}</Text>
               </View>
             </Pressable>
             <Pressable onPress={() => { setShowShareOptions(false); setTimeout(() => setShowNfcModal(true), 300); }} style={styles.shareOption}>
@@ -950,8 +974,8 @@ export default function SetDetailScreen() {
                 <Feather name="wifi" size={20} color="#1ABC9C" />
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>Write to NFC Tag</Text>
-                <Text style={styles.shareOptionSub}>Tap NFC tag to send set brief to DJ equipment</Text>
+                <Text style={styles.shareOptionTitle}>{tr("Write to NFC Tag")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Tap NFC tag to send set brief to DJ equipment")}</Text>
               </View>
             </Pressable>
             <Pressable onPress={() => { setShowShareOptions(false); setTimeout(() => setShowQRModal(true), 300); }} style={styles.shareOption}>
@@ -959,8 +983,8 @@ export default function SetDetailScreen() {
                 <Feather name="grid" size={20} color="#9B59B6" />
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>Guest Voting QR Code</Text>
-                <Text style={styles.shareOptionSub}>Display QR — guests scan to see & vote on the setlist</Text>
+                <Text style={styles.shareOptionTitle}>{tr("Guest Voting QR Code")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Display QR — guests scan to see & vote on the setlist")}</Text>
               </View>
             </Pressable>
             <Pressable
@@ -968,10 +992,10 @@ export default function SetDetailScreen() {
                 if (!set) return;
                 setShowShareOptions(false);
                 try {
-                  const { url, msg } = buildDJInvitePayload();
-                  await Share.share({ message: msg, url });
+                  const { url, message } = buildDJInvitePayload();
+                  await Share.share({ message, url });
                 } catch {
-                  Alert.alert("Could not share", "Try the DJ Brief option instead.");
+                  Alert.alert(tr("Could not share"), tr("Try the DJ Brief option instead."));
                 }
               }}
               style={styles.shareOption}
@@ -980,8 +1004,8 @@ export default function SetDetailScreen() {
                 <Feather name="send" size={20} color="#C8102E" />
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>Invite DJ to Dashboard</Text>
-                <Text style={styles.shareOptionSub}>Send a link — DJ opens it and the full console loads instantly</Text>
+                <Text style={styles.shareOptionTitle}>{tr("Invite DJ to Dashboard")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Send a link — DJ opens it and the full console loads instantly")}</Text>
               </View>
             </Pressable>
             <Pressable
@@ -989,10 +1013,10 @@ export default function SetDetailScreen() {
                 if (!set) return;
                 setShowShareOptions(false);
                 try {
-                  const { msg } = buildDJInvitePayload();
-                  Linking.openURL(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+                  const { message } = buildDJInvitePayload();
+                  Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`);
                 } catch {
-                  Alert.alert("Could not open WhatsApp", "Make sure WhatsApp is installed.");
+                  Alert.alert(tr("Could not open WhatsApp"), tr("Make sure WhatsApp is installed."));
                 }
               }}
               style={styles.shareOption}
@@ -1001,12 +1025,12 @@ export default function SetDetailScreen() {
                 <Feather name="message-circle" size={20} color="#25D366" />
               </View>
               <View style={styles.shareOptionInfo}>
-                <Text style={styles.shareOptionTitle}>Send DJ Link via WhatsApp</Text>
-                <Text style={styles.shareOptionSub}>Opens WhatsApp with the console link pre-filled</Text>
+                <Text style={styles.shareOptionTitle}>{tr("Send DJ Link via WhatsApp")}</Text>
+                <Text style={styles.shareOptionSub}>{tr("Opens WhatsApp with the console link pre-filled")}</Text>
               </View>
             </Pressable>
             <Pressable onPress={() => setShowShareOptions(false)} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{tr("Cancel")}</Text>
             </Pressable>
           </View>
         </View>
@@ -1017,13 +1041,13 @@ export default function SetDetailScreen() {
         <View style={styles.storyModalOverlay}>
           <View style={[styles.storyModalSheet, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Instagram Story Card</Text>
-            <Text style={styles.storyModalSub}>Preview your playlist card, then save or share it.</Text>
+            <Text style={styles.modalTitle}>{tr("Instagram Story Card")}</Text>
+            <Text style={styles.storyModalSub}>{tr("Preview your playlist card, then save or share it.")}</Text>
             <View style={styles.storyCardPreviewWrap}>
               <InstagramStoryCard
                 ref={storyCardRef}
                 setName={set.name}
-                momentLabel={moment?.label ?? set.moment}
+                momentLabel={momentLabel}
                 coupleNames={preferences.coupleNames}
                 songs={set.songs}
                 accentColor={set.color ?? theme.accent}
@@ -1035,12 +1059,12 @@ export default function SetDetailScreen() {
               ) : (
                 <>
                   <Feather name="download" size={18} color="#FFFFFF" />
-                  <Text style={styles.storyShareBtnText}>Save & Share Image</Text>
+                  <Text style={styles.storyShareBtnText}>{tr("Save & Share Image")}</Text>
                 </>
               )}
             </Pressable>
             <Pressable onPress={() => setShowStoryModal(false)} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Close</Text>
+              <Text style={styles.cancelText}>{tr("Close")}</Text>
             </Pressable>
           </View>
         </View>
@@ -1054,12 +1078,12 @@ export default function SetDetailScreen() {
             <View style={styles.nfcIconWrap}>
               <Feather name="wifi" size={40} color="#1ABC9C" />
             </View>
-            <Text style={styles.modalTitle}>Write to NFC Tag</Text>
-            <Text style={styles.storyModalSub}>Tap your NFC tag against the back of your phone after pressing Write.</Text>
+            <Text style={styles.modalTitle}>{tr("Write to NFC Tag")}</Text>
+            <Text style={styles.storyModalSub}>{tr("Tap your NFC tag against the back of your phone after pressing Write.")}</Text>
             <View style={styles.nfcPayloadPreview}>
-              <Text style={styles.nfcPayloadLabel}>PAYLOAD PREVIEW</Text>
+              <Text style={styles.nfcPayloadLabel}>{tr("PAYLOAD PREVIEW")}</Text>
               <Text style={styles.nfcPayloadText} numberOfLines={4}>
-                {set.name} · {moment?.label ?? set.moment} · {set.songs.length} songs
+                {set.name} · {momentLabel} · {songCountText(set.songs.length, tr)}
               </Text>
             </View>
             <Pressable
@@ -1068,13 +1092,13 @@ export default function SetDetailScreen() {
               disabled={nfcWriting}
             >
               {nfcWriting ? (
-                <><ActivityIndicator color="#fff" size="small" /><Text style={styles.storyShareBtnText}>Waiting for tag...</Text></>
+                <><ActivityIndicator color="#fff" size="small" /><Text style={styles.storyShareBtnText}>{tr("Waiting for tag...")}</Text></>
               ) : (
-                <><Feather name="wifi" size={18} color="#fff" /><Text style={styles.storyShareBtnText}>Write to NFC Tag</Text></>
+                <><Feather name="wifi" size={18} color="#fff" /><Text style={styles.storyShareBtnText}>{tr("Write to NFC Tag")}</Text></>
               )}
             </Pressable>
             <Pressable onPress={() => { NfcManager?.cancelTechnologyRequest?.().catch(() => {}); setShowNfcModal(false); }} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{tr("Cancel")}</Text>
             </Pressable>
           </View>
         </View>
@@ -1085,8 +1109,8 @@ export default function SetDetailScreen() {
         <View style={styles.storyModalOverlay}>
           <View style={[styles.storyModalSheet, { paddingBottom: insets.bottom + 24, maxHeight: "85%" }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Reorder Songs</Text>
-            <Text style={styles.storyModalSub}>Long-press the grip icon and drag to reorder.</Text>
+            <Text style={styles.modalTitle}>{tr("Reorder Songs")}</Text>
+            <Text style={styles.storyModalSub}>{tr("Long-press the grip icon and drag to reorder.")}</Text>
             {DraggableFlatList ? (
               <DraggableFlatList
                 data={reorderData}
@@ -1100,8 +1124,8 @@ export default function SetDetailScreen() {
                         hitSlop={12}
                         activeOpacity={0.6}
                         accessibilityRole="button"
-                        accessibilityLabel={`Drag to reorder ${item.title}`}
-                        accessibilityHint="Long-press and drag up or down to change the song's position"
+                        accessibilityLabel={tr("Drag to reorder {title}", { title: item.title })}
+                        accessibilityHint={tr("Long-press and drag up or down to change the song's position")}
                         style={{
                           width: 36,
                           height: 36,
@@ -1143,10 +1167,10 @@ export default function SetDetailScreen() {
               style={[styles.storyShareBtn, { backgroundColor: theme.accent }]}
             >
               <Feather name="check" size={18} color="#FFFFFF" />
-              <Text style={styles.storyShareBtnText}>Save Order</Text>
+              <Text style={styles.storyShareBtnText}>{tr("Save Order")}</Text>
             </Pressable>
             <Pressable onPress={() => setShowReorderModal(false)} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{tr("Cancel")}</Text>
             </Pressable>
           </View>
         </View>
@@ -1157,9 +1181,9 @@ export default function SetDetailScreen() {
         <View style={styles.storyModalOverlay}>
           <View style={[styles.storyModalSheet, { paddingBottom: insets.bottom + 32, alignItems: "center" }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Guest Voting QR</Text>
+            <Text style={styles.modalTitle}>{tr("Guest Voting QR")}</Text>
             <Text style={[styles.storyModalSub, { textAlign: "center" }]}>
-              Scan with another phone to import the full set — no DJ Dashboard or internet needed.
+              {tr("Scan with another phone to import the full set — no DJ Dashboard or internet needed.")}
             </Text>
             <View style={styles.qrContainer}>
               {QRCode ? (
@@ -1197,20 +1221,24 @@ export default function SetDetailScreen() {
               ) : (
                 <View style={{ width: 220, height: 220, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: theme.border, borderRadius: 12 }}>
                   <Feather name="grid" size={48} color={theme.muted} />
-                  <Text style={{ color: theme.muted, fontFamily: "Poppins_400Regular", fontSize: 12, marginTop: 8, textAlign: "center" }}>QR code requires{"\n"}a native build</Text>
+                  <Text style={{ color: theme.muted, fontFamily: "Poppins_400Regular", fontSize: 12, marginTop: 8, textAlign: "center" }}>{tr("QR code requires\na native build")}</Text>
                 </View>
               )}
             </View>
             <View style={styles.qrInfo}>
               <Text style={styles.qrSetName}>{set?.name}</Text>
-              <Text style={styles.qrSongCount}>{set?.songs.length} songs · {moment?.label ?? set?.moment}</Text>
+              <Text style={styles.qrSongCount}>
+                {set.songs.length === 1
+                  ? tr("1 song · {moment}", { moment: momentLabel })
+                  : tr("{count} songs · {moment}", { count: set.songs.length, moment: momentLabel })}
+              </Text>
             </View>
             <Pressable onPress={() => { Share.share({ message: buildShareText("standard") }); }} style={[styles.storyShareBtn, { backgroundColor: "#9B59B6" }]}>
               <Feather name="share-2" size={18} color="#FFFFFF" />
-              <Text style={styles.storyShareBtnText}>Share as text instead</Text>
+              <Text style={styles.storyShareBtnText}>{tr("Share as text instead")}</Text>
             </Pressable>
             <Pressable onPress={() => setShowQRModal(false)} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Close</Text>
+              <Text style={styles.cancelText}>{tr("Close")}</Text>
             </Pressable>
           </View>
         </View>
@@ -1235,7 +1263,7 @@ export default function SetDetailScreen() {
           <View style={styles.stickySaveInfo}>
             <Feather name="edit-3" size={14} color={theme.gold} />
             <Text style={styles.stickySaveLabel}>
-              Editing — changes save automatically
+              {tr("Editing — changes save automatically")}
             </Text>
           </View>
           <Pressable
@@ -1246,16 +1274,16 @@ export default function SetDetailScreen() {
             style={({ pressed }) => [styles.stickySaveBtn, pressed && { opacity: 0.85 }]}
           >
             <Feather name="check" size={16} color="#FFFFFF" />
-            <Text style={styles.stickySaveBtnText}>Done</Text>
+            <Text style={styles.stickySaveBtnText}>{tr("Done")}</Text>
           </Pressable>
         </View>
       )}
 
       <Snackbar
         visible={undoSnackbar.visible}
-        message={undoSnackbar.song ? `Removed "${undoSnackbar.song.title}"` : "Song removed"}
+        message={undoSnackbar.song ? tr("Removed \"{title}\"", { title: undoSnackbar.song.title }) : tr("Song removed")}
         thumbnailUri={undoSnackbar.thumbnailUri ?? undefined}
-        actionLabel="Undo"
+        actionLabel={tr("Undo")}
         onAction={handleUndoRemove}
         onDismiss={() => setUndoSnackbar((s) => ({ ...s, visible: false }))}
       />

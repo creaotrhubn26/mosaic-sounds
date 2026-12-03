@@ -17,21 +17,40 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LANGUAGES, WEDDING_MOMENTS } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
+import { msg, type Tr } from "@/constants/ui-strings";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 import { MusicImportSheet } from "@/components/MusicImportSheet";
 import type { MusicProvider, MusicTrack } from "@/lib/music-search";
 import { rankMomentsForSongCandidate, type MomentMatchOption } from "@/lib/moment-match";
 import { rankSetsForSongCandidate } from "@/lib/set-match";
 import type { Song } from "@/constants/data";
 
+// id is stored on the song; label is the text shown (translated with tr).
 const TAG_OPTIONS = [
-  "romantic", "singalong", "bhangra", "dhol-drop", "sufi", "ambient",
-  "emotional", "classic", "couple-friendly", "hype",
+  { id: "romantic", label: msg("romantic") },
+  { id: "singalong", label: msg("singalong") },
+  { id: "bhangra", label: msg("bhangra") },
+  { id: "dhol-drop", label: msg("dhol drop") },
+  { id: "sufi", label: msg("sufi") },
+  { id: "ambient", label: msg("ambient") },
+  { id: "emotional", label: msg("emotional") },
+  { id: "classic", label: msg("classic") },
+  { id: "couple-friendly", label: msg("couple friendly") },
+  { id: "hype", label: msg("hype") },
 ];
 
 const CULTURE_TAG_OPTIONS = [
-  "punjabi", "hindi", "urdu", "arabic", "south-asian", "western",
-  "norwegian", "universal", "bollywood", "classical",
+  { id: "punjabi", label: msg("punjabi") },
+  { id: "hindi", label: msg("hindi") },
+  { id: "urdu", label: msg("urdu") },
+  { id: "arabic", label: msg("arabic") },
+  { id: "south-asian", label: msg("south-asian") },
+  { id: "western", label: msg("western") },
+  { id: "norwegian", label: msg("norwegian") },
+  { id: "universal", label: msg("universal") },
+  { id: "bollywood", label: msg("bollywood") },
+  { id: "classical", label: msg("classical") },
 ];
 
 function parseSongSeed(query?: string): { title: string; artist: string } {
@@ -47,20 +66,21 @@ function parseSongSeed(query?: string): { title: string; artist: string } {
   return { title: trimmed, artist: "" };
 }
 
-function getDefaultSetName(moment: MomentMatchOption | null): string {
-  return moment ? `${moment.label} Set` : "";
+function getDefaultSetName(moment: MomentMatchOption | null, tr: Tr): string {
+  return moment ? tr("{moment} Set", { moment: tr(moment.label) }) : "";
 }
 
-function getConfidenceLabel(confidence: "high" | "medium" | "low"): string {
-  if (confidence === "high") return "Strong fit";
-  if (confidence === "medium") return "Good fit";
-  return "Loose fit";
+function getConfidenceLabel(confidence: "high" | "medium" | "low", tr: Tr): string {
+  if (confidence === "high") return tr("Strong fit");
+  if (confidence === "medium") return tr("Good fit");
+  return tr("Loose fit");
 }
 
 export default function AddCustomSongScreen() {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
+  const tr = useTr();
   const { setId, query, momentId } = useLocalSearchParams<{
     setId?: string;
     query?: string;
@@ -114,7 +134,7 @@ export default function AddCustomSongScreen() {
     routeSet?.id ?? null,
   );
   const [newSetName, setNewSetName] = useState(() =>
-    routeSet ? "" : getDefaultSetName(seededMoment),
+    routeSet ? "" : getDefaultSetName(seededMoment, tr),
   );
   const [hasManualMomentSelection, setHasManualMomentSelection] = useState(
     Boolean(seededMomentId),
@@ -129,9 +149,9 @@ export default function AddCustomSongScreen() {
     if (!momentId) return;
     setSelectedMomentId((currentValue) => currentValue ?? momentId);
     setNewSetName((currentValue) =>
-      currentValue.trim() ? currentValue : getDefaultSetName(seededMoment),
+      currentValue.trim() ? currentValue : getDefaultSetName(seededMoment, tr),
     );
-  }, [momentId, routeSet, seededMoment]);
+  }, [momentId, routeSet, seededMoment, tr]);
 
   const selectedMoment = useMemo(
     () => allMoments.find((moment) => moment.id === selectedMomentId) ?? null,
@@ -174,16 +194,16 @@ export default function AddCustomSongScreen() {
     if (routeSet || hasManualMomentSelection) return;
     const nextMomentId = suggestedMomentMatches[0]?.momentId ?? null;
     const nextMoment = allMoments.find((moment) => moment.id === nextMomentId) ?? null;
-    const previousDefaultName = getDefaultSetName(selectedMoment);
+    const previousDefaultName = getDefaultSetName(selectedMoment, tr);
     if (!nextMoment || nextMoment.id === selectedMomentId) return;
     setSelectedMomentId(nextMoment.id);
     setNewSetName((currentValue) => {
       if (!currentValue.trim() || currentValue === previousDefaultName) {
-        return getDefaultSetName(nextMoment);
+        return getDefaultSetName(nextMoment, tr);
       }
       return currentValue;
     });
-  }, [allMoments, hasManualMomentSelection, routeSet, selectedMoment, selectedMomentId, suggestedMomentMatches]);
+  }, [allMoments, hasManualMomentSelection, routeSet, selectedMoment, selectedMomentId, suggestedMomentMatches, tr]);
 
   const availableSets = useMemo(
     () => (selectedMomentId ? sets.filter((set) => set.moment === selectedMomentId) : []),
@@ -254,14 +274,14 @@ export default function AddCustomSongScreen() {
   };
 
   const handleMomentSelect = (moment: MomentMatchOption) => {
-    const previousDefaultName = getDefaultSetName(selectedMoment);
+    const previousDefaultName = getDefaultSetName(selectedMoment, tr);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setHasManualMomentSelection(true);
     setSelectedMomentId(moment.id);
     setSelectedExistingSetId(null);
     setNewSetName((currentValue) => {
       if (!currentValue.trim() || currentValue === previousDefaultName) {
-        return getDefaultSetName(moment);
+        return getDefaultSetName(moment, tr);
       }
       return currentValue;
     });
@@ -274,8 +294,8 @@ export default function AddCustomSongScreen() {
   };
 
   const handleSave = () => {
-    if (!title.trim()) { Alert.alert("Title required", "Please enter a song title."); return; }
-    if (!artist.trim()) { Alert.alert("Artist required", "Please enter an artist name."); return; }
+    if (!title.trim()) { Alert.alert(tr("Title required"), tr("Please enter a song title.")); return; }
+    if (!artist.trim()) { Alert.alert(tr("Artist required"), tr("Please enter an artist name.")); return; }
     const bpmMin = bpmText ? parseInt(bpmText, 10) : null;
     const bpmRange = bpmMin ? `${bpmMin}-${bpmMin + 20}` : undefined;
     const songData: Omit<Song, "id"> = {
@@ -292,50 +312,50 @@ export default function AddCustomSongScreen() {
     };
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const newSong = addCustomSong(songData);
-    let successTitle = "Saved!";
-    let successMessage = `"${newSong.title}" added to your custom songs library.`;
+    let successTitle = tr("Saved!");
+    let successMessage = tr("\"{title}\" added to your custom songs library.", { title: newSong.title });
     let doneAction = () => router.back();
     if (routeSet) {
       addSongToSet(routeSet.id, newSong);
-      successTitle = "Added!";
-      successMessage = `"${newSong.title}" added to ${routeSet.name}.`;
+      successTitle = tr("Added!");
+      successMessage = tr("\"{title}\" added to {set}.", { title: newSong.title, set: routeSet.name });
       doneAction = () => router.push({ pathname: "/set/[id]", params: { id: routeSet.id } });
     } else if (selectedExistingSet) {
       addSongToSet(selectedExistingSet.id, newSong);
-      successTitle = "Added!";
-      successMessage = `"${newSong.title}" added to ${selectedExistingSet.name}.`;
+      successTitle = tr("Added!");
+      successMessage = tr("\"{title}\" added to {set}.", { title: newSong.title, set: selectedExistingSet.name });
       doneAction = () => router.push({ pathname: "/set/[id]", params: { id: selectedExistingSet.id } });
     } else if (selectedMomentId && newSetName.trim()) {
       const createdSet = createSet(newSetName.trim(), selectedMomentId, [newSong]);
-      successTitle = "Added!";
-      successMessage = `"${newSong.title}" added to new set ${createdSet.name}.`;
+      successTitle = tr("Added!");
+      successMessage = tr("\"{title}\" added to new set {set}.", { title: newSong.title, set: createdSet.name });
       doneAction = () => router.push({ pathname: "/set/[id]", params: { id: createdSet.id } });
     }
     Alert.alert(successTitle, successMessage, [
-      { text: "Add Another", onPress: resetFormFields },
-      { text: "Done", onPress: doneAction },
+      { text: tr("Add Another"), onPress: resetFormFields },
+      { text: tr("Done"), onPress: doneAction },
     ]);
   };
 
   const ENERGY_STEPS = [10, 25, 40, 55, 70, 85, 100];
-  const energyLabel = energyScore >= 85 ? "High Energy" : energyScore >= 65 ? "Mid Energy" : energyScore >= 40 ? "Chill" : "Ambient";
+  const energyLabel = energyScore >= 85 ? tr("High Energy") : energyScore >= 65 ? tr("Mid Energy") : energyScore >= 40 ? tr("Chill") : tr("Ambient");
   const saveButtonLabel = routeSet
-    ? "Add to Set"
+    ? tr("Add to Set")
     : selectedExistingSet
-      ? "Save to Selected Set"
+      ? tr("Save to Selected Set")
       : selectedMomentId && newSetName.trim()
-        ? "Create Set & Save"
-        : "Save to Library";
+        ? tr("Create Set & Save")
+        : tr("Save to Library");
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       <LinearGradient colors={[`${theme.accent}18`, "transparent"]} style={[styles.headerBg, { height: 180 + topPad }]} />
 
       <View style={[styles.header, { paddingTop: topPad + 8 }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={tr("Back")}>
           <Feather name="arrow-left" size={22} color={theme.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Add Custom Song</Text>
+        <Text style={styles.headerTitle}>{tr("Add Custom Song")}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -343,13 +363,13 @@ export default function AddCustomSongScreen() {
         {query?.trim() ? (
           <View style={styles.querySeedCard}>
             <Feather name="search" size={15} color={theme.gold} />
-            <Text style={styles.querySeedText}>Prefilled from search: "{query.trim()}"</Text>
+            <Text style={styles.querySeedText}>{tr("Prefilled from search: \"{query}\"", { query: query.trim() })}</Text>
           </View>
         ) : null}
 
         {/* Import title, artist, artwork and preview from Spotify or Apple Music */}
         <View style={styles.streamSection}>
-          <Text style={styles.streamLabel}>Import from streaming</Text>
+          <Text style={styles.streamLabel}>{tr("Import from streaming")}</Text>
           <View style={styles.streamCards}>
             {([
               { provider: "spotify" as const, name: "Spotify", color: "#1DB954", icon: "🎵" },
@@ -367,7 +387,7 @@ export default function AddCustomSongScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.streamCardTitle}>{item.name}</Text>
-                  <Text style={styles.streamCardSub}>Search and import a song</Text>
+                  <Text style={styles.streamCardSub}>{tr("Search and import a song")}</Text>
                 </View>
                 <Feather name="search" size={16} color={item.color} />
               </TouchableOpacity>
@@ -377,10 +397,11 @@ export default function AddCustomSongScreen() {
             <View style={styles.importedChip}>
               <Feather name="check-circle" size={14} color={theme.gold} />
               <Text style={styles.importedChipText} numberOfLines={1}>
-                Imported from {importedTrack.provider === "spotify" ? "Spotify" : "Apple Music"}
-                {importedTrack.previewUrl ? " · preview included" : ""}
+                {importedTrack.previewUrl
+                  ? tr("Imported from {service} · preview included", { service: importedTrack.provider === "spotify" ? "Spotify" : "Apple Music" })
+                  : tr("Imported from {service}", { service: importedTrack.provider === "spotify" ? "Spotify" : "Apple Music" })}
               </Text>
-              <Pressable onPress={() => setImportedTrack(null)} hitSlop={8} accessibilityLabel="Remove import">
+              <Pressable onPress={() => setImportedTrack(null)} hitSlop={8} accessibilityLabel={tr("Remove import")}>
                 <Feather name="x" size={14} color={theme.muted} />
               </Pressable>
             </View>
@@ -388,10 +409,10 @@ export default function AddCustomSongScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>Song Title <Text style={styles.required}>*</Text></Text>
+          <Text style={styles.label}>{tr("Song Title")} <Text style={styles.required}>*</Text></Text>
           <TextInput
             style={styles.input}
-            placeholder="e.g. Rang Ja"
+            placeholder={tr("e.g. {example}", { example: "Rang Ja" })}
             placeholderTextColor={theme.muted}
             value={title}
             onChangeText={setTitle}
@@ -400,10 +421,10 @@ export default function AddCustomSongScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>Artist <Text style={styles.required}>*</Text></Text>
+          <Text style={styles.label}>{tr("Artist")} <Text style={styles.required}>*</Text></Text>
           <TextInput
             style={styles.input}
-            placeholder="e.g. B Praak"
+            placeholder={tr("e.g. {example}", { example: "B Praak" })}
             placeholderTextColor={theme.muted}
             value={artist}
             onChangeText={setArtist}
@@ -412,9 +433,9 @@ export default function AddCustomSongScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>Where Should It Go?</Text>
+          <Text style={styles.label}>{tr("Where Should It Go?")}</Text>
           <Text style={styles.helperText}>
-            Save only to your library, or place the song directly into the right moment and set.
+            {tr("Save only to your library, or place the song directly into the right moment and set.")}
           </Text>
           {routeSet ? (
             <View style={styles.destinationCard}>
@@ -424,7 +445,7 @@ export default function AddCustomSongScreen() {
               <View style={styles.destinationCopy}>
                 <Text style={styles.destinationTitle}>{routeSet.name}</Text>
                 <Text style={styles.destinationText}>
-                  This song will be added straight into your selected set.
+                  {tr("This song will be added straight into your selected set.")}
                 </Text>
               </View>
             </View>
@@ -432,10 +453,10 @@ export default function AddCustomSongScreen() {
             <>
               {suggestedMomentMatches.length > 0 && (
                 <View style={styles.inlineSection}>
-                  <Text style={styles.subLabel}>Suggested Moments</Text>
+                  <Text style={styles.subLabel}>{tr("Suggested Moments")}</Text>
                   {suggestedMomentMatches[0]?.reasons.length ? (
                     <Text style={styles.helperTextSmall}>
-                      Best fit: {suggestedMomentMatches[0].reasons.join(" • ")}
+                      {tr("Best fit: {reasons}", { reasons: suggestedMomentMatches[0].reasons.join(" • ") })}
                     </Text>
                   ) : null}
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
@@ -449,9 +470,11 @@ export default function AddCustomSongScreen() {
                           style={[styles.destinationChip, selectedMomentId === moment.id && styles.destinationChipActive]}
                         >
                           <Text style={[styles.destinationChipTitle, selectedMomentId === moment.id && styles.destinationChipTitleActive]}>
-                            {moment.label}
+                            {tr(moment.label)}
                           </Text>
-                          <Text style={styles.destinationChipText}>{match.confidence} confidence</Text>
+                          <Text style={styles.destinationChipText}>
+                            {match.confidence === "high" ? tr("high confidence") : match.confidence === "medium" ? tr("medium confidence") : tr("low confidence")}
+                          </Text>
                         </Pressable>
                       );
                     })}
@@ -467,7 +490,7 @@ export default function AddCustomSongScreen() {
                     style={[styles.chip, styles.momentChip, selectedMomentId === moment.id && styles.chipActive]}
                   >
                     <Text style={[styles.chipText, selectedMomentId === moment.id && styles.chipTextActive]}>
-                      {moment.label}
+                      {tr(moment.label)}
                     </Text>
                   </Pressable>
                 ))}
@@ -475,14 +498,14 @@ export default function AddCustomSongScreen() {
 
               {selectedMoment && availableSets.length > 0 && (
                 <View style={styles.inlineSection}>
-                  <Text style={styles.subLabel}>Existing Sets</Text>
+                  <Text style={styles.subLabel}>{tr("Existing Sets")}</Text>
                   {smartSetPick ? (
                     <Pressable onPress={() => handleExistingSetSelect(smartSetPick.set.id)} style={styles.smartSetCard}>
                       <View style={styles.smartSetCardCopy}>
-                        <Text style={styles.smartSetCardLabel}>Best match</Text>
+                        <Text style={styles.smartSetCardLabel}>{tr("Best match")}</Text>
                         <Text style={styles.smartSetCardTitle}>{smartSetPick.set.name}</Text>
                         <Text style={styles.smartSetCardText}>
-                          {smartSetPick.match.reasons[0] || getConfidenceLabel(smartSetPick.match.confidence)}
+                          {smartSetPick.match.reasons[0] || getConfidenceLabel(smartSetPick.match.confidence, tr)}
                         </Text>
                       </View>
                       <Feather name="arrow-up-right" size={18} color={theme.accent} />
@@ -498,16 +521,16 @@ export default function AddCustomSongScreen() {
                         <Text style={[styles.destinationChipTitle, selectedExistingSetId === set.id && styles.destinationChipTitleActive]}>
                           {set.name}
                         </Text>
-                        <Text style={styles.destinationChipText}>{set.songs.length} songs</Text>
+                        <Text style={styles.destinationChipText}>{set.songs.length === 1 ? tr("1 song") : tr("{count} songs", { count: set.songs.length })}</Text>
                         <View style={styles.destinationBadgeRow}>
                           {!match.alreadyContains && smartSetPick?.set.id === set.id ? (
                             <View style={[styles.badge, styles.badgeAccent]}>
-                              <Text style={[styles.badgeText, styles.badgeAccentText]}>Best match</Text>
+                              <Text style={[styles.badgeText, styles.badgeAccentText]}>{tr("Best match")}</Text>
                             </View>
                           ) : null}
                           <View style={[styles.badge, match.alreadyContains ? styles.badgeGold : styles.badgeMuted]}>
                             <Text style={[styles.badgeText, match.alreadyContains ? styles.badgeGoldText : styles.badgeMutedText]}>
-                              {match.alreadyContains ? "Already in set" : getConfidenceLabel(match.confidence)}
+                              {match.alreadyContains ? tr("Already in set") : getConfidenceLabel(match.confidence, tr)}
                             </Text>
                           </View>
                         </View>
@@ -522,23 +545,23 @@ export default function AddCustomSongScreen() {
 
               {selectedMoment && (
                 <View style={styles.inlineSection}>
-                  <Text style={styles.subLabel}>Or Create a New Set</Text>
+                  <Text style={styles.subLabel}>{tr("Or Create a New Set")}</Text>
                   {shouldRecommendNewSet ? (
                     <View style={styles.recommendationBanner}>
                       <Feather name="star" size={14} color={theme.gold} />
-                      <Text style={styles.recommendationBannerText}>New set recommended</Text>
+                      <Text style={styles.recommendationBannerText}>{tr("New set recommended")}</Text>
                     </View>
                   ) : null}
                   <TextInput
                     style={styles.input}
-                    placeholder={`${selectedMoment.label} Set`}
+                    placeholder={getDefaultSetName(selectedMoment, tr)}
                     placeholderTextColor={theme.muted}
                     value={newSetName}
                     onChangeText={(text) => { setSelectedExistingSetId(null); setNewSetName(text); }}
                     returnKeyType="next"
                   />
                   <Text style={styles.helperTextSmall}>
-                    Leave this blank if you only want to save the song to your custom library.
+                    {tr("Leave this blank if you only want to save the song to your custom library.")}
                   </Text>
                 </View>
               )}
@@ -547,10 +570,10 @@ export default function AddCustomSongScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>YouTube URL or Video ID</Text>
+          <Text style={styles.label}>{tr("YouTube URL or Video ID")}</Text>
           <TextInput
             style={styles.input}
-            placeholder="https://youtube.com/watch?v=... or video ID"
+            placeholder={tr("{url} or video ID", { url: "https://youtube.com/watch?v=..." })}
             placeholderTextColor={theme.muted}
             value={youtubeUrl}
             onChangeText={setYoutubeUrl}
@@ -560,10 +583,10 @@ export default function AddCustomSongScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>BPM (optional)</Text>
+          <Text style={styles.label}>{tr("BPM (optional)")}</Text>
           <TextInput
             style={[styles.input, styles.inputSmall]}
-            placeholder="e.g. 95"
+            placeholder={tr("e.g. {example}", { example: 95 })}
             placeholderTextColor={theme.muted}
             value={bpmText}
             onChangeText={setBpmText}
@@ -573,7 +596,7 @@ export default function AddCustomSongScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>Energy Level — {energyLabel}</Text>
+          <Text style={styles.label}>{tr("Energy Level — {level}", { level: energyLabel })}</Text>
           <View style={styles.energySteps}>
             {ENERGY_STEPS.map(v => (
               <TouchableOpacity
@@ -585,13 +608,13 @@ export default function AddCustomSongScreen() {
             ))}
           </View>
           <View style={styles.energyLabels}>
-            <Text style={styles.energyLabelText}>Ambient</Text>
-            <Text style={styles.energyLabelText}>High Energy</Text>
+            <Text style={styles.energyLabelText}>{tr("Ambient")}</Text>
+            <Text style={styles.energyLabelText}>{tr("High Energy")}</Text>
           </View>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>Language</Text>
+          <Text style={styles.label}>{tr("Language")}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {LANGUAGES.map(l => (
               <Pressable
@@ -599,23 +622,23 @@ export default function AddCustomSongScreen() {
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setSelectedLanguage(l.label); }}
                 style={[styles.chip, selectedLanguage === l.label && styles.chipActive]}
               >
-                <Text style={[styles.chipText, selectedLanguage === l.label && styles.chipTextActive]}>{l.label}</Text>
+                <Text style={[styles.chipText, selectedLanguage === l.label && styles.chipTextActive]}>{tr(l.label)}</Text>
               </Pressable>
             ))}
           </ScrollView>
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>Cultural Tags</Text>
+          <Text style={styles.label}>{tr("Cultural Tags")}</Text>
           <View style={styles.chipWrap}>
-            {CULTURE_TAG_OPTIONS.map(tag => (
+            {CULTURE_TAG_OPTIONS.map(({ id: tag, label }) => (
               <Pressable
                 key={tag}
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); toggleCultureTag(tag); }}
                 style={[styles.chip, selectedCultureTags.includes(tag) && styles.chipCultureActive]}
               >
                 <Text style={[styles.chipText, selectedCultureTags.includes(tag) && { color: theme.gold }]}>
-                  {tag}
+                  {tr(label)}
                 </Text>
               </Pressable>
             ))}
@@ -623,16 +646,16 @@ export default function AddCustomSongScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.label}>Mood Tags</Text>
+          <Text style={styles.label}>{tr("Mood Tags")}</Text>
           <View style={styles.chipWrap}>
-            {TAG_OPTIONS.map(tag => (
+            {TAG_OPTIONS.map(({ id: tag, label }) => (
               <Pressable
                 key={tag}
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); toggleTag(tag); }}
                 style={[styles.chip, selectedTags.includes(tag) && styles.chipTagActive]}
               >
                 <Text style={[styles.chipText, selectedTags.includes(tag) && { color: theme.accent }]}>
-                  {tag.replace(/-/g, " ")}
+                  {tr(label)}
                 </Text>
               </Pressable>
             ))}

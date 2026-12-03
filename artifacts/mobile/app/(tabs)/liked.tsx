@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SONG_DATABASE } from "@/constants/data";
 import { useApp } from "@/context/AppContext";
 import { useTheme, type AppTheme } from "@/context/ThemeContext";
+import { useTr } from "@/hooks/useTr";
 import { useLazySongThumbnails } from "@/lib/lazy-song-thumbnails";
 import { SongCard } from "@/components/SongCard";
 import { youTubeUrlForSong } from "@/lib/song-overrides";
@@ -31,6 +32,7 @@ export default function LikedScreen() {
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const insets = useSafeAreaInsets();
+  const tr = useTr();
   const {
     likedSongIds, toggleLike, isLiked,
     favoriteFolders, createFavoriteFolder, deleteFavoriteFolder,
@@ -70,20 +72,20 @@ export default function LikedScreen() {
   const handleShareLiked = async () => {
     if (likedSongs.length === 0) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const header = preferences.coupleNames ? `${preferences.coupleNames} — Liked Songs` : "Liked Songs from Mosaic Beats";
+    const header = preferences.coupleNames ? tr("{names} — Liked Songs", { names: preferences.coupleNames }) : tr("Liked Songs from Mosaic Beats");
     const lines = [
       header,
-      `${likedSongs.length} songs`,
+      likedSongs.length === 1 ? tr("1 song") : tr("{count} songs", { count: likedSongs.length }),
       "",
       ...likedSongs.map((s, i) => `${i + 1}. ${s.title} — ${s.artist}\n   ▶ ${youTubeUrlForSong(s)}`),
       "",
-      "Made with Mosaic Beats",
+      tr("Made with Mosaic Beats"),
     ];
     await Share.share({ message: lines.join("\n") });
   };
 
   const handleCreateFolder = () => {
-    if (!folderName.trim()) { Alert.alert("Name required", "Give your folder a name."); return; }
+    if (!folderName.trim()) { Alert.alert(tr("Name required"), tr("Give your folder a name.")); return; }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     createFavoriteFolder(folderName.trim(), folderIcon);
     setFolderName("");
@@ -92,9 +94,9 @@ export default function LikedScreen() {
   };
 
   const handleDeleteFolder = (id: string, name: string) => {
-    Alert.alert("Delete Folder", `Delete "${name}"? Songs won't be removed from Favourites.`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => deleteFavoriteFolder(id) },
+    Alert.alert(tr("Delete Folder"), tr("Delete \"{name}\"? Songs won't be removed from Favourites.", { name }), [
+      { text: tr("Cancel"), style: "cancel" },
+      { text: tr("Delete"), style: "destructive", onPress: () => deleteFavoriteFolder(id) },
     ]);
   };
 
@@ -116,16 +118,16 @@ export default function LikedScreen() {
           <>
             <View style={styles.titleRow}>
               <View>
-                <Text style={styles.title}>Favourites</Text>
+                <Text style={styles.title}>{tr("Favourites")}</Text>
                 <Text style={styles.subtitle}>
                   {likedSongs.length > 0
-                    ? `${likedSongs.length} liked song${likedSongs.length !== 1 ? "s" : ""}`
-                    : "Songs you heart will appear here"}
+                    ? likedSongs.length === 1 ? tr("1 liked song") : tr("{count} liked songs", { count: likedSongs.length })
+                    : tr("Songs you heart will appear here")}
                 </Text>
               </View>
               {likedSongs.length > 0 && (
                 <View style={styles.headerBtns}>
-                  <TouchableOpacity onPress={handleShareLiked} style={styles.iconBtn} activeOpacity={0.75}>
+                  <TouchableOpacity onPress={handleShareLiked} style={styles.iconBtn} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel={tr("Share liked songs")}>
                     <Feather name="share-2" size={18} color={theme.textSecondary} />
                   </TouchableOpacity>
                 </View>
@@ -134,10 +136,10 @@ export default function LikedScreen() {
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.foldersRow}>
               <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setFilterMode("all"); }} style={[styles.filterChip, filterMode === "all" && styles.filterChipActive]}>
-                <Text style={[styles.filterChipText, filterMode === "all" && styles.filterChipTextActive]}>All</Text>
+                <Text style={[styles.filterChipText, filterMode === "all" && styles.filterChipTextActive]}>{tr("All")}</Text>
               </Pressable>
               <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setFilterMode("week"); }} style={[styles.filterChip, filterMode === "week" && styles.filterChipActive]}>
-                <Text style={[styles.filterChipText, filterMode === "week" && styles.filterChipTextActive]}>This Week</Text>
+                <Text style={[styles.filterChipText, filterMode === "week" && styles.filterChipTextActive]}>{tr("This Week")}</Text>
               </Pressable>
 
               {favoriteFolders.map(folder => (
@@ -158,7 +160,7 @@ export default function LikedScreen() {
 
               <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowNewFolder(true); }} style={styles.addFolderChip}>
                 <Feather name="plus" size={14} color={theme.muted} />
-                <Text style={styles.addFolderText}>New Folder</Text>
+                <Text style={styles.addFolderText}>{tr("New Folder")}</Text>
               </Pressable>
             </ScrollView>
 
@@ -175,7 +177,7 @@ export default function LikedScreen() {
                         <MaterialIcons name={mode === "energy" ? "bolt" : "music-note"} size={12} color={sortMode === mode ? theme.gold : theme.muted} />
                       )}
                       <Text style={[styles.sortChipText, sortMode === mode && styles.sortChipTextActive]}>
-                        {mode === "added" ? "Recent" : mode === "energy" ? "Energy" : "Dhol"}
+                        {mode === "added" ? tr("Recent") : mode === "energy" ? tr("Energy") : tr("Dhol")}
                       </Text>
                     </View>
                   </Pressable>
@@ -188,12 +190,12 @@ export default function LikedScreen() {
                 <View style={styles.emptyIcon}>
                   <Feather name="heart" size={40} color={theme.muted} />
                 </View>
-                <Text style={styles.emptyTitle}>No favourites yet</Text>
-                <Text style={styles.emptyText}>Tap the heart icon on any song to save it here</Text>
+                <Text style={styles.emptyTitle}>{tr("No favourites yet")}</Text>
+                <Text style={styles.emptyText}>{tr("Tap the heart icon on any song to save it here")}</Text>
                 <Pressable onPress={() => router.push("/(tabs)")} style={styles.emptyBtn}>
                   <LinearGradient colors={[theme.accent, theme.deepAccent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.emptyBtnGradient}>
                     <Feather name="music" size={16} color="#FFFFFF" />
-                    <Text style={styles.emptyBtnText}>Browse Moments</Text>
+                    <Text style={styles.emptyBtnText}>{tr("Browse Moments")}</Text>
                   </LinearGradient>
                 </Pressable>
               </View>
@@ -219,7 +221,7 @@ export default function LikedScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>New Folder</Text>
+            <Text style={styles.modalTitle}>{tr("New Folder")}</Text>
             <View style={styles.emojiRow}>
               {FOLDER_ICONS.map(ic => (
                 <Pressable key={ic} onPress={() => setFolderIcon(ic)} style={[styles.emojiBtn, folderIcon === ic && styles.emojiBtnSelected]}>
@@ -229,7 +231,7 @@ export default function LikedScreen() {
             </View>
             <TextInput
               style={styles.modalInput}
-              placeholder="Folder name (e.g. First Dance Picks)"
+              placeholder={tr("Folder name (e.g. First Dance Picks)")}
               placeholderTextColor={theme.muted}
               value={folderName}
               onChangeText={setFolderName}
@@ -238,11 +240,11 @@ export default function LikedScreen() {
             />
             <Pressable onPress={handleCreateFolder} style={styles.createFolderBtn}>
               <LinearGradient colors={[theme.accent, theme.deepAccent]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.createFolderBtnGrad}>
-                <Text style={styles.createFolderBtnText}>Create Folder</Text>
+                <Text style={styles.createFolderBtnText}>{tr("Create Folder")}</Text>
               </LinearGradient>
             </Pressable>
             <Pressable onPress={() => setShowNewFolder(false)} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Cancel</Text>
+              <Text style={styles.cancelText}>{tr("Cancel")}</Text>
             </Pressable>
           </View>
         </View>
@@ -252,9 +254,9 @@ export default function LikedScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Add to Folder</Text>
+            <Text style={styles.modalTitle}>{tr("Add to Folder")}</Text>
             {favoriteFolders.length === 0 ? (
-              <Text style={styles.noFoldersText}>No folders yet. Create one above.</Text>
+              <Text style={styles.noFoldersText}>{tr("No folders yet. Create one above.")}</Text>
             ) : (
               favoriteFolders.map(folder => {
                 const inFolder = showFolderPicker ? folder.songIds.includes(showFolderPicker) : false;
@@ -277,7 +279,7 @@ export default function LikedScreen() {
               })
             )}
             <Pressable onPress={() => setShowFolderPicker(null)} style={styles.cancelBtn}>
-              <Text style={styles.cancelText}>Done</Text>
+              <Text style={styles.cancelText}>{tr("Done")}</Text>
             </Pressable>
           </View>
         </View>
