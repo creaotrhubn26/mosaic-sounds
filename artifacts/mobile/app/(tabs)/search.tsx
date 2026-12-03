@@ -124,11 +124,11 @@ function getUniqueSetName(baseName: string, momentId: string, sets: WeddingSet[]
 }
 
 function buildQuickAddPlan(song: Song, moments: MomentOption[], sets: WeddingSet[], tr: Tr): QuickAddPlan | null {
-  const bestMomentMatch = rankMomentsForSongCandidate(song, moments)[0];
+  const bestMomentMatch = rankMomentsForSongCandidate(song, moments, tr)[0];
   const moment = moments.find((item) => item.id === bestMomentMatch?.momentId) ?? null;
   if (!moment) return null;
   const momentSets = sets.filter((set) => set.moment === moment.id);
-  const rankedSets = rankSetsForSongCandidate(song, momentSets);
+  const rankedSets = rankSetsForSongCandidate(song, momentSets, tr);
   const bestAvailableSet = rankedSets.find((match) => !match.alreadyContains) ?? null;
   const duplicateSet = rankedSets.find((match) => match.alreadyContains) ?? null;
   if (bestAvailableSet && bestAvailableSet.score >= 60) {
@@ -184,8 +184,8 @@ export default function SearchScreen() {
   );
 
   const rankedMomentMatches = useMemo(
-    () => (selectedSong ? rankMomentsForSongCandidate(selectedSong, allMoments) : []),
-    [allMoments, selectedSong],
+    () => (selectedSong ? rankMomentsForSongCandidate(selectedSong, allMoments, tr) : []),
+    [allMoments, selectedSong, tr],
   );
 
   const suggestedMomentMatches = useMemo(() => rankedMomentMatches.slice(0, 3), [rankedMomentMatches]);
@@ -215,8 +215,8 @@ export default function SearchScreen() {
 
   const rankedSetMatches = useMemo(() => {
     if (!selectedSong) return null;
-    return rankSetsForSongCandidate(selectedSong, momentSets);
-  }, [momentSets, selectedSong]);
+    return rankSetsForSongCandidate(selectedSong, momentSets, tr);
+  }, [momentSets, selectedSong, tr]);
 
   const rankedMomentSets = useMemo(
     () =>

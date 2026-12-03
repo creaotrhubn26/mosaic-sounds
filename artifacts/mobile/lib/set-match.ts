@@ -1,6 +1,7 @@
 import type { Song } from "@/constants/data";
 import type { WeddingSet } from "@/lib/profile-state";
-import type { SongMomentCandidate } from "@/lib/moment-match";
+import { makeTr, type Tr } from "@/constants/ui-strings";
+import { displayTagName, type SongMomentCandidate } from "@/lib/moment-match";
 
 export type RankedSetMatch = {
   setId: string;
@@ -187,27 +188,29 @@ function buildReasons(args: {
   nameScore: number;
   recencyScore: number;
   alreadyContains: boolean;
+  tr: Tr;
 }): string[] {
+  const { tr } = args;
   const reasons: string[] = [];
   const normalizedLanguages = normalizeTagList(args.candidate.languageTags);
   const normalizedCultures = normalizeTagList(args.candidate.cultureTags);
   const normalizedTags = normalizeTagList(args.candidate.tags);
 
-  if (args.alreadyContains) reasons.push("already in this set");
-  if (args.similarSongCount >= 2) reasons.push(`matches ${args.similarSongCount} songs already here`);
-  else if (args.topSongSimilarity >= 68) reasons.push("closest musical fit");
+  if (args.alreadyContains) reasons.push(tr("already in this set"));
+  if (args.similarSongCount >= 2) reasons.push(tr("matches {count} songs already here", { count: args.similarSongCount }));
+  else if (args.topSongSimilarity >= 68) reasons.push(tr("closest musical fit"));
   if (args.tagScore >= 58 && normalizedTags.length > 0) {
-    reasons.push(`${normalizedTags.slice(0, 2).join(" + ")} vibe fits`);
+    reasons.push(tr("{tags} vibe fits", { tags: normalizedTags.slice(0, 2).join(" + ") }));
   }
   if (args.languageScore >= 58 && normalizedLanguages.length > 0) {
-    reasons.push(`${normalizedLanguages[0]} language mix`);
+    reasons.push(tr("{language} language mix", { language: displayTagName(normalizedLanguages[0], "language", tr) }));
   }
   if (args.cultureScore >= 58 && normalizedCultures.length > 0) {
-    reasons.push(`${normalizedCultures[0]} feel matches`);
+    reasons.push(tr("{culture} feel matches", { culture: displayTagName(normalizedCultures[0], "culture", tr) }));
   }
-  if (args.energyScore >= 72) reasons.push("energy matches the flow");
-  if (args.nameScore >= 56) reasons.push("set name lines up");
-  if (args.recencyScore >= 84) reasons.push("recently updated");
+  if (args.energyScore >= 72) reasons.push(tr("energy matches the flow"));
+  if (args.nameScore >= 56) reasons.push(tr("set name lines up"));
+  if (args.recencyScore >= 84) reasons.push(tr("recently updated"));
 
   return reasons.slice(0, 3);
 }
@@ -215,6 +218,8 @@ function buildReasons(args: {
 export function rankSetsForSongCandidate(
   candidate: SongMomentCandidate,
   sets: WeddingSet[],
+  // Translates the reasons; English when omitted.
+  tr: Tr = makeTr(),
 ): RankedSetMatch[] {
   const recencyIndex = new Map(
     [...sets]
@@ -303,6 +308,7 @@ export function rankSetsForSongCandidate(
           nameScore,
           recencyScore,
           alreadyContains: finalAlreadyContains,
+          tr,
         }),
         alreadyContains: finalAlreadyContains,
       };

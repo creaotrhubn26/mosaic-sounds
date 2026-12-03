@@ -1,4 +1,13 @@
-import { SONG_DATABASE, type Song } from "@/constants/data";
+import { CULTURES, LANGUAGES, SONG_DATABASE, type Song } from "@/constants/data";
+import { makeTr, type Tr } from "@/constants/ui-strings";
+
+// Name of a normalized culture or language tag in the app language ("south-asian" → "South Asian"),
+// or the tag itself when it is not a known culture/language.
+export function displayTagName(tag: string, kind: "culture" | "language", tr: Tr): string {
+  const list = kind === "culture" ? CULTURES : LANGUAGES;
+  const item = list.find((entry) => entry.id.toLowerCase().replace(/_/g, "-") === tag);
+  return item ? tr(item.label) : tag;
+}
 
 export type SongMomentCandidate = {
   id?: string;
@@ -255,29 +264,31 @@ function buildReasons(args: {
   dholScore: number;
   hintScore: number;
   candidateTokens: string[];
+  tr: Tr;
 }): string[] {
+  const { tr } = args;
   const reasons: string[] = [];
   const normalizedTags = normalizeTagList(args.candidate.tags);
   const normalizedLanguages = normalizeTagList(args.candidate.languageTags);
   const normalizedCultures = normalizeTagList(args.candidate.cultureTags);
 
-  if (args.hintScore >= 100) reasons.push("already tagged for this moment");
+  if (args.hintScore >= 100) reasons.push(tr("already tagged for this moment"));
   if (args.tagScore >= 55 && normalizedTags.length > 0) {
-    reasons.push(`${normalizedTags.slice(0, 2).join(" + ")} fit`);
+    reasons.push(tr("{tags} fit", { tags: normalizedTags.slice(0, 2).join(" + ") }));
   }
   if (args.languageScore >= 55 && normalizedLanguages.length > 0) {
-    reasons.push(`${normalizedLanguages[0]} language match`);
+    reasons.push(tr("{language} language match", { language: displayTagName(normalizedLanguages[0], "language", tr) }));
   }
   if (args.cultureScore >= 55 && normalizedCultures.length > 0) {
-    reasons.push(`${normalizedCultures[0]} vibe match`);
+    reasons.push(tr("{culture} vibe match", { culture: displayTagName(normalizedCultures[0], "culture", tr) }));
   }
-  if (args.energyScore >= 70) reasons.push("energy lines up");
-  if (args.dholScore >= 70 && (args.candidate.dholScore ?? 0) >= 45) reasons.push("dhol profile fits");
+  if (args.energyScore >= 70) reasons.push(tr("energy lines up"));
+  if (args.dholScore >= 70 && (args.candidate.dholScore ?? 0) >= 45) reasons.push(tr("dhol profile fits"));
   if (
     reasons.length < 3 &&
     tokenOverlapScore(args.candidateTokens, args.momentTextTokens) >= 45
   ) {
-    reasons.push(`fits ${args.moment.label.toLowerCase()} vibe`);
+    reasons.push(tr("fits {moment} vibe", { moment: tr(args.moment.label).toLowerCase() }));
   }
 
   return reasons.slice(0, 3);
@@ -292,6 +303,8 @@ function getConfidence(score: number): RankedMomentMatch["confidence"] {
 export function rankMomentsForSongCandidate(
   candidate: SongMomentCandidate,
   moments: MomentMatchOption[],
+  // Translates the reasons; English when omitted.
+  tr: Tr = makeTr(),
 ): RankedMomentMatch[] {
   const normalizedTags = normalizeTagList(candidate.tags);
   const normalizedLanguages = normalizeTagList(candidate.languageTags);
@@ -351,6 +364,7 @@ export function rankMomentsForSongCandidate(
         dholScore,
         hintScore,
         candidateTokens,
+        tr,
       });
 
       return {

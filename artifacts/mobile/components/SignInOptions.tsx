@@ -18,8 +18,14 @@ export function SignInOptions({ disabled = false }: { disabled?: boolean }) {
     try {
       await start();
     } catch (error) {
-      const message = error instanceof Error ? error.message : `${provider} sign-in failed`;
-      if (!CANCELLED.has(message)) Alert.alert(tr("Could not sign in with {provider}", { provider }), message);
+      // Compare the English message; translate only for display.
+      const message = error instanceof Error ? error.message : "";
+      if (!CANCELLED.has(message)) {
+        Alert.alert(
+          tr("Could not sign in with {provider}", { provider }),
+          message ? tr(message) : tr("{provider} sign-in failed", { provider }),
+        );
+      }
     }
   };
 

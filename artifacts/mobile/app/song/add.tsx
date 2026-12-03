@@ -181,8 +181,8 @@ export default function AddCustomSongScreen() {
   );
 
   const draftMomentMatches = useMemo(
-    () => routeSet ? [] : rankMomentsForSongCandidate(draftSongCandidate, allMoments),
-    [allMoments, draftSongCandidate, routeSet],
+    () => routeSet ? [] : rankMomentsForSongCandidate(draftSongCandidate, allMoments, tr),
+    [allMoments, draftSongCandidate, routeSet, tr],
   );
 
   const suggestedMomentMatches = useMemo(
@@ -211,8 +211,8 @@ export default function AddCustomSongScreen() {
   );
 
   const rankedAvailableSetMatches = useMemo(
-    () => routeSet || !selectedMomentId ? [] : rankSetsForSongCandidate(draftSongCandidate, availableSets),
-    [availableSets, draftSongCandidate, routeSet, selectedMomentId],
+    () => routeSet || !selectedMomentId ? [] : rankSetsForSongCandidate(draftSongCandidate, availableSets, tr),
+    [availableSets, draftSongCandidate, routeSet, selectedMomentId, tr],
   );
 
   const rankedAvailableSets = useMemo(
